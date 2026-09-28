@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { MediaViewer } from '@/components/MediaViewer';
 import { Card, Eyebrow, Screen } from '@/components/ui';
 import { palette } from '@/constants/design';
 import { formatVisitTime, visitStatusLabels, visitTypeLabels } from '@/lib/visits';
@@ -10,6 +12,7 @@ import { useAppState } from '@/state/AppState';
 export default function VisitDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { visits } = useAppState();
+  const [mediaOpen, setMediaOpen] = useState(false);
   const visit = visits.find((item) => item.id === id);
 
   if (!visit) {
@@ -44,13 +47,22 @@ export default function VisitDetailScreen() {
         </View>
       </View>
 
-      <View style={styles.photo}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setMediaOpen(true)}
+        style={({ pressed }) => [styles.photo, pressed && styles.photoPressed]}>
         <View style={styles.camera}>
-          <Ionicons name="camera-outline" size={30} color={palette.green} />
+          <Ionicons
+            name={visit.media.type === 'video' ? 'play' : 'camera-outline'}
+            size={30}
+            color={palette.green}
+          />
         </View>
-        <Text style={styles.photoTitle}>방문자 사진</Text>
-        <Text style={styles.photoText}>장치 연결 후 감지 이미지가 표시됩니다.</Text>
-      </View>
+        <Text style={styles.photoTitle}>
+          방문자 {visit.media.type === 'video' ? '영상' : '사진'} 확인
+        </Text>
+        <Text style={styles.photoText}>눌러서 {visit.media.type === 'video' ? '재생' : '크게 보기'}</Text>
+      </Pressable>
 
       <Card style={styles.details}>
         {fields.map(([label, value], index) => (
@@ -60,6 +72,7 @@ export default function VisitDetailScreen() {
           </View>
         ))}
       </Card>
+      <MediaViewer onClose={() => setMediaOpen(false)} visit={mediaOpen ? visit : null} />
     </Screen>
   );
 }
@@ -70,7 +83,8 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, gap: 3 },
   title: { color: palette.ink, fontSize: 25, fontWeight: '800', letterSpacing: -0.5 },
   date: { color: palette.muted, fontSize: 12 },
-  photo: { height: 218, backgroundColor: '#DDE5DE', borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 7 },
+  photo: { height: 218, backgroundColor: palette.blueSoft, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: 1, borderColor: '#D9DFEE' },
+  photoPressed: { opacity: 0.72 },
   camera: { width: 60, height: 60, borderRadius: 20, backgroundColor: palette.greenSoft, alignItems: 'center', justifyContent: 'center' },
   photoTitle: { color: palette.ink, fontWeight: '800', fontSize: 14 },
   photoText: { color: palette.muted, fontSize: 11 },

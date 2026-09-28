@@ -5,16 +5,16 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F4F6F1",
-  "theme_color": "#18211D",
+  "background_color": "#F6F7FB",
+  "theme_color": "#27365F",
   "lang": "ko",
   "orientation": "portrait",
   "icons": [
     {
-      "src": "/nugo-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/nugo-logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

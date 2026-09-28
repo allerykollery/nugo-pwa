@@ -1,6 +1,15 @@
-export type VisitType = 'registered_mail' | 'delivery' | 'guest' | 'unknown';
+export type VisitType = 'registered_mail' | 'delivery' | 'delivery_food' | 'guest' | 'unknown';
 
 export type VisitStatus = 'completed' | 'action_required' | 'declined';
+export type VisitRiskLevel = 'normal' | 'unusual' | 'threat';
+export type VisitMediaType = 'photo' | 'video';
+
+export interface VisitMedia {
+  type: VisitMediaType;
+  uri: string | null;
+  capturedAt: string;
+  durationSeconds?: number;
+}
 
 export interface User {
   id: string;
@@ -20,6 +29,8 @@ export interface Visit {
   requiresAction: boolean;
   createdAt: string;
   status: VisitStatus;
+  riskLevel: VisitRiskLevel;
+  media: VisitMedia;
 }
 
 export interface VisitorDetectedEvent {
@@ -29,6 +40,7 @@ export interface VisitorDetectedEvent {
   visitorTranscript: string;
   recipientName?: string;
   imageUrl?: string;
+  videoUrl?: string;
 }
 
 export interface VisitorDeviceGateway {

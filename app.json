@@ -4,6 +4,7 @@
     "slug": "nugo",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/images/nugo-logo.png",
     "scheme": "nugo",
     "userInterfaceStyle": "light",
     "ios": {

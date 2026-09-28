@@ -101,32 +101,70 @@ export function SegmentedHomeToggle({
   );
 }
 
-export function VisitCard({ visit }: { visit: Visit }) {
+export function VisitCard({
+  visit,
+  onOpenMedia,
+}: {
+  visit: Visit;
+  onOpenMedia?: (visit: Visit) => void;
+}) {
+  const mediaIsVideo = visit.media.type === 'video';
+
   return (
-    <Link href={`/visit/${visit.id}`} asChild>
-      <Pressable style={({ pressed }) => [styles.visit, pressed && styles.pressed]}>
-        <View style={styles.visitIcon}>
-          <Ionicons
-            name={visit.type === 'registered_mail' ? 'mail' : visit.type === 'delivery' ? 'cube' : 'person'}
-            color={palette.green}
-            size={21}
-          />
-        </View>
-        <View style={styles.visitBody}>
-          <View style={styles.visitTop}>
-            <Text style={styles.visitTitle}>{visitTypeLabels[visit.type]}</Text>
-            <Text style={styles.visitTime}>{formatVisitTime(visit.createdAt, true)}</Text>
+    <View style={styles.visit}>
+      <Link href={`/visit/${visit.id}`} asChild>
+        <Pressable style={({ pressed }) => [styles.visitMain, pressed && styles.pressed]}>
+          <View style={[styles.visitIcon, mediaIsVideo && styles.visitIconAlert]}>
+            <Ionicons
+              name={
+                visit.type === 'registered_mail'
+                  ? 'mail'
+                  : visit.type === 'delivery'
+                    ? 'cube'
+                    : visit.type === 'delivery_food'
+                      ? 'restaurant'
+                      : visit.riskLevel === 'normal'
+                        ? 'person'
+                        : 'shield'
+              }
+              color={mediaIsVideo ? palette.red : palette.green}
+              size={21}
+            />
           </View>
-          <Text numberOfLines={1} style={styles.visitSummary}>
-            {visit.summary}
+          <View style={styles.visitBody}>
+            <View style={styles.visitTop}>
+              <Text style={styles.visitTitle}>{visitTypeLabels[visit.type]}</Text>
+              <Text style={styles.visitTime}>{formatVisitTime(visit.createdAt, true)}</Text>
+            </View>
+            <Text numberOfLines={1} style={styles.visitSummary}>
+              {visit.summary}
+            </Text>
+            <Text style={[styles.visitStatus, visit.requiresAction && styles.visitStatusUrgent]}>
+              {visitStatusLabels[visit.status]}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#A7ADBD" />
+        </Pressable>
+      </Link>
+      {onOpenMedia ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onOpenMedia(visit)}
+          style={({ pressed }) => [styles.mediaButton, pressed && styles.pressed]}>
+          <Ionicons
+            name={mediaIsVideo ? 'videocam-outline' : 'camera-outline'}
+            size={16}
+            color={mediaIsVideo ? palette.red : palette.green}
+          />
+          <Text style={[styles.mediaButtonText, mediaIsVideo && styles.mediaButtonTextAlert]}>
+            {mediaIsVideo ? '영상 확인' : '사진 확인'}
           </Text>
-          <Text style={[styles.visitStatus, visit.requiresAction && styles.visitStatusUrgent]}>
-            {visitStatusLabels[visit.status]}
+          <Text style={styles.mediaMeta}>
+            {mediaIsVideo ? `${visit.media.durationSeconds ?? 0}초 기록` : '방문 시점 캡처'}
           </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color="#A5ADA8" />
-      </Pressable>
-    </Link>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -171,7 +209,7 @@ const styles = StyleSheet.create({
   titleDetail: { color: palette.muted, fontSize: 13, fontWeight: '600' },
   card: {
     backgroundColor: palette.surface,
-    borderRadius: 22,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: palette.line,
     padding: 20,
@@ -191,7 +229,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   segment: {
     flexDirection: 'row',
-    backgroundColor: '#E8ECE6',
+    backgroundColor: palette.greenSoft,
     padding: 4,
     borderRadius: 16,
     gap: 4,
@@ -210,12 +248,15 @@ const styles = StyleSheet.create({
   segmentTextActive: { color: palette.surface },
   visit: {
     minHeight: 92,
+    paddingVertical: 5,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.line,
+  },
+  visitMain: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 13,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: palette.line,
+    paddingVertical: 12,
   },
   visitIcon: {
     width: 42,
@@ -225,6 +266,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  visitIconAlert: { backgroundColor: '#FBECEE' },
   visitBody: { flex: 1, gap: 4 },
   visitTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   visitTitle: { color: palette.ink, fontSize: 15, fontWeight: '800' },
@@ -232,6 +274,20 @@ const styles = StyleSheet.create({
   visitSummary: { color: palette.muted, fontSize: 13 },
   visitStatus: { color: palette.green, fontSize: 12, fontWeight: '700' },
   visitStatusUrgent: { color: palette.red },
+  mediaButton: {
+    minHeight: 39,
+    marginLeft: 55,
+    marginBottom: 9,
+    borderRadius: 12,
+    backgroundColor: palette.background,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    gap: 7,
+  },
+  mediaButtonText: { color: palette.green, fontSize: 12, fontWeight: '800' },
+  mediaButtonTextAlert: { color: palette.red },
+  mediaMeta: { marginLeft: 'auto', color: palette.muted, fontSize: 10 },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   settingIcon: {
     width: 38,

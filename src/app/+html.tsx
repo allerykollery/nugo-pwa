@@ -7,7 +7,7 @@ export default function Root({ children }: PropsWithChildren) {
       <head>
         <meta charSet="utf-8" />
         <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport" />
-        <meta content="#F4F6F1" name="theme-color" />
+        <meta content="#27365F" name="theme-color" />
         <meta content="yes" name="mobile-web-app-capable" />
         <meta content="yes" name="apple-mobile-web-app-capable" />
         <meta content="black-translucent" name="apple-mobile-web-app-status-bar-style" />
@@ -17,8 +17,8 @@ export default function Root({ children }: PropsWithChildren) {
           name="description"
         />
         <link href="/manifest.webmanifest" rel="manifest" />
-        <link href="/nugo-icon.svg" rel="icon" type="image/svg+xml" />
-        <link href="/nugo-icon.svg" rel="apple-touch-icon" />
+        <link href="/nugo-logo.png" rel="icon" type="image/png" />
+        <link href="/nugo-logo.png" rel="apple-touch-icon" />
         <title>NUGO · AI 현관</title>
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: responsiveBackground }} />
@@ -29,7 +29,7 @@ export default function Root({ children }: PropsWithChildren) {
 }
 
 const responsiveBackground = `
-  html, body, #root { min-height: 100%; background: #F4F6F1; }
+  html, body, #root { min-height: 100%; background: #F6F7FB; }
   body { margin: 0; overscroll-behavior-y: none; }
   * { box-sizing: border-box; }
 `;

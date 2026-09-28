@@ -3,8 +3,9 @@ import type { Visit, VisitStatus, VisitType } from '@/types/domain';
 export const visitTypeLabels: Record<VisitType, string> = {
   registered_mail: '등기',
   delivery: '택배',
+  delivery_food: '배달 음식',
   guest: '일반 방문',
-  unknown: '기타',
+  unknown: '이상 감지',
 };
 
 export const visitStatusLabels: Record<VisitStatus, string> = {

@@ -6,8 +6,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(notification.title ?? 'NUGO 방문 알림', {
       body: notification.body ?? data.body ?? '새로운 현관 방문이 있습니다.',
-      icon: '/nugo-icon.svg',
-      badge: '/nugo-icon.svg',
+      icon: '/nugo-logo.png',
+      badge: '/nugo-logo.png',
       data: { url: data.url ?? '/' },
       tag: data.visitId ?? 'nugo-visit',
     }),
