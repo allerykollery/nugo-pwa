@@ -33,7 +33,12 @@ export function MediaViewer({
                 {visitTypeLabels[visit.type]} {isVideo ? '영상' : '사진'}
               </Text>
             </View>
-            <Pressable accessibilityLabel="미디어 닫기" onPress={handleClose} style={styles.close}>
+            <Pressable
+              accessibilityLabel="미디어 닫기"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPressIn={handleClose}
+              style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
               <Ionicons name="close" size={22} color={palette.ink} />
             </Pressable>
           </View>
@@ -137,7 +142,9 @@ const styles = StyleSheet.create({
     backgroundColor: palette.background,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 10,
   },
+  closePressed: { backgroundColor: palette.greenSoft },
   frame: {
     height: 360,
     borderRadius: 20,

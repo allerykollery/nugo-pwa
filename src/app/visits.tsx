@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { MediaViewer } from '@/components/MediaViewer';
 import { Card, Eyebrow, Screen, Title, VisitCard } from '@/components/ui';
@@ -11,6 +11,12 @@ import type { Visit } from '@/types/domain';
 export default function VisitsScreen() {
   const { visits } = useAppState();
   const [selectedVisit, setSelectedVisit] = useState<Visit | null>(null);
+  const openMedia = (visit: Visit) => {
+    if (Platform.OS === 'web') {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+    setSelectedVisit(visit);
+  };
 
   return (
     <Screen>
@@ -24,7 +30,7 @@ export default function VisitsScreen() {
       </View>
       <Card style={styles.list}>
         {sortVisits(visits).map((visit) => (
-          <VisitCard key={visit.id} onOpenMedia={setSelectedVisit} visit={visit} />
+          <VisitCard key={visit.id} onOpenMedia={openMedia} visit={visit} />
         ))}
         {!visits.length ? (
           <View style={styles.empty}>

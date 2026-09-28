@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MediaViewer } from '@/components/MediaViewer';
 import { Card, Eyebrow, Screen } from '@/components/ui';
@@ -14,6 +14,12 @@ export default function VisitDetailScreen() {
   const { visits } = useAppState();
   const [mediaOpen, setMediaOpen] = useState(false);
   const visit = visits.find((item) => item.id === id);
+  const openMedia = () => {
+    if (Platform.OS === 'web') {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+    setMediaOpen(true);
+  };
 
   if (!visit) {
     return (
@@ -49,7 +55,7 @@ export default function VisitDetailScreen() {
 
       <Pressable
         accessibilityRole="button"
-        onPress={() => setMediaOpen(true)}
+        onPress={openMedia}
         style={({ pressed }) => [styles.photo, pressed && styles.photoPressed]}>
         <View style={styles.camera}>
           <Ionicons
