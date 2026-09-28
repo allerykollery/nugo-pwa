@@ -1,6 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 
 import { palette } from '@/constants/design';
 import { formatVisitTime, visitTypeLabels } from '@/lib/visits';
@@ -21,6 +29,11 @@ export function MediaViewer({
     setPlaying(false);
     onClose();
   };
+  const handleClosePress = (event: GestureResponderEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    handleClose();
+  };
 
   return (
     <Modal animationType="fade" onRequestClose={handleClose} transparent visible>
@@ -37,7 +50,7 @@ export function MediaViewer({
               accessibilityLabel="미디어 닫기"
               accessibilityRole="button"
               hitSlop={10}
-              onPressIn={handleClose}
+              onPress={handleClosePress}
               style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
               <Ionicons name="close" size={22} color={palette.ink} />
             </Pressable>
