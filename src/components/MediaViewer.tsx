@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { palette } from '@/constants/design';
@@ -14,14 +14,16 @@ export function MediaViewer({
   onClose: () => void;
 }) {
   const [playing, setPlaying] = useState(false);
-
-  useEffect(() => setPlaying(false), [visit]);
   if (!visit) return null;
 
   const isVideo = visit.media.type === 'video';
+  const handleClose = () => {
+    setPlaying(false);
+    onClose();
+  };
 
   return (
-    <Modal animationType="fade" onRequestClose={onClose} transparent visible>
+    <Modal animationType="fade" onRequestClose={handleClose} transparent visible>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
@@ -31,7 +33,7 @@ export function MediaViewer({
                 {visitTypeLabels[visit.type]} {isVideo ? '영상' : '사진'}
               </Text>
             </View>
-            <Pressable accessibilityLabel="미디어 닫기" onPress={onClose} style={styles.close}>
+            <Pressable accessibilityLabel="미디어 닫기" onPress={handleClose} style={styles.close}>
               <Ionicons name="close" size={22} color={palette.ink} />
             </Pressable>
           </View>
