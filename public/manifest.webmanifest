@@ -1,0 +1,20 @@
+{
+  "name": "NUGO · AI 현관",
+  "short_name": "NUGO",
+  "description": "AI가 먼저 응대하는 안심 현관 방문 관리 서비스",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4F6F1",
+  "theme_color": "#18211D",
+  "lang": "ko",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/nugo-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

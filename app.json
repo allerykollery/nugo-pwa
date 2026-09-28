@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "NUGO",
+    "slug": "nugo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "nugo",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.nugo.home"
+    },
+    "android": {
+      "package": "app.nugo.home",
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-splash-screen"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
