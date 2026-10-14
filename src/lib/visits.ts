@@ -9,11 +9,11 @@ export const visitTitles: Record<VisitType, string> = {
 };
 
 export const visitEmoji: Record<VisitType, string> = {
-  registered_mail: '✉️',
+  registered_mail: '📮',
   delivery: '📦',
   delivery_food: '🍱',
   guest: '👋',
-  unknown: '🛡️',
+  unknown: '🚨',
 };
 
 export const visitTypeLabels = visitTitles;
@@ -27,11 +27,12 @@ export function historyBadge(visit: Visit): { label: string; tone: BadgeTone } {
   return { label: '직접 대응 필요', tone: 'warning' };
 }
 
-export function homeBadge(visit: Visit): { label: string; tone: BadgeTone } {
-  if (visit.type === 'registered_mail' && visit.requiresAction && visit.riskLevel === 'normal') {
-    return { label: '수취인 확인 필요', tone: 'warning' };
-  }
+export function homeBadge(visit: Visit) {
   return historyBadge(visit);
+}
+
+export function presenceCopy(wasHome: boolean) {
+  return wasHome ? '집에 있었어요' : '외출 중이었어요';
 }
 
 export function mediaLabel(visit: Visit) {

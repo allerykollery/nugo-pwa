@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
   Image,
@@ -10,7 +9,8 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 
-import { palette } from '@/constants/design';
+import { LineIcon } from '@/components/LineIcon';
+import { emojiFont, palette } from '@/constants/design';
 import { formatVisitTime, visitTypeLabels } from '@/lib/visits';
 import type { Visit } from '@/types/domain';
 
@@ -52,7 +52,7 @@ export function MediaViewer({
               hitSlop={10}
               onPress={handleClosePress}
               style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
-              <Ionicons name="close" size={22} color={palette.ink} />
+              <LineIcon color={palette.key} name="close" size={20} />
             </Pressable>
           </View>
 
@@ -74,7 +74,7 @@ export function MediaViewer({
                 accessibilityLabel={playing ? '영상 일시정지' : '영상 재생'}
                 onPress={() => setPlaying((value) => !value)}
                 style={styles.play}>
-                <Ionicons name={playing ? 'pause' : 'play'} size={28} color={palette.surface} />
+                <Text style={styles.playEmoji}>{playing ? '⏸' : '▶'}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -92,11 +92,7 @@ export function MediaViewer({
           ) : null}
 
           <View style={styles.caption}>
-            <Ionicons
-              name={isVideo ? 'videocam-outline' : 'camera-outline'}
-              size={18}
-              color={palette.green}
-            />
+            <Text style={styles.captionEmoji}>{isVideo ? '🎬' : '📸'}</Text>
             <Text style={styles.captionText}>
               {visit.media.uri
                 ? '현관 장치가 기록한 원본 미디어입니다.'
@@ -120,7 +116,6 @@ function MockDoorCameraFrame({ isVideo, playing }: { isVideo: boolean; playing: 
       </View>
       <View style={styles.floorLine} />
       <View style={styles.mockLabel}>
-        <Ionicons name={isVideo ? 'videocam' : 'camera'} size={14} color={palette.surface} />
         <Text style={styles.mockLabelText}>
           {isVideo && playing ? 'MOCK 재생 중' : isVideo ? 'MOCK 영상' : 'MOCK 캡처'}
         </Text>
@@ -245,5 +240,7 @@ const styles = StyleSheet.create({
     padding: 13,
     backgroundColor: palette.blueSoft,
   },
+  captionEmoji: { fontFamily: emojiFont, fontSize: 16, backgroundColor: 'transparent' },
   captionText: { flex: 1, color: palette.muted, fontSize: 12, lineHeight: 18 },
+  playEmoji: { color: palette.surface, fontSize: 22, fontFamily: emojiFont, backgroundColor: 'transparent' },
 });

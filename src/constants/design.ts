@@ -23,3 +23,4 @@ export const palette = {
 } as const;
 
 export const fontFamily = 'Paperlogy';
+export const emojiFont = 'Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, emoji';

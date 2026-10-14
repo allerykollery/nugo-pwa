@@ -27,6 +27,7 @@ export const mockVisits: Visit[] = [
     createdAt: atOffset(0, 14, 32),
     status: 'action_required',
     riskLevel: 'normal',
+    userWasHome: true,
     media: {
       type: 'photo',
       uri: null,
@@ -45,10 +46,30 @@ export const mockVisits: Visit[] = [
     createdAt: atOffset(0, 12, 18),
     status: 'completed',
     riskLevel: 'normal',
+    userWasHome: false,
     media: {
       type: 'photo',
       uri: null,
       capturedAt: atOffset(0, 12, 18),
+    },
+  },
+  {
+    id: 'visit-registered-away',
+    type: 'registered_mail',
+    visitorTranscript: '등기입니다.',
+    recipientName: null,
+    recipientMatched: false,
+    aiResponse: '현재 수령이 어려우니 재배달 부탁드립니다.',
+    summary: '외출 중이라 재배달을 요청했습니다.',
+    requiresAction: false,
+    createdAt: atOffset(-1, 16, 5),
+    status: 'declined',
+    riskLevel: 'normal',
+    userWasHome: false,
+    media: {
+      type: 'photo',
+      uri: null,
+      capturedAt: atOffset(-1, 16, 5),
     },
   },
   {
@@ -63,6 +84,7 @@ export const mockVisits: Visit[] = [
     createdAt: atOffset(-2, 18, 5),
     status: 'action_required',
     riskLevel: 'unusual',
+    userWasHome: false,
     media: {
       type: 'video',
       uri: null,

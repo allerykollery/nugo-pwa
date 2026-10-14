@@ -12,7 +12,11 @@ interface AppStateValue {
   setName: (name: string) => void;
   setPushToken: (token: string) => void;
   addFamilyMember: (relationship: string, name: string) => void;
+  updateFamilyMember: (id: string, relationship: string) => void;
   removeFamilyMember: (id: string) => void;
+  openedVisitId: string | null;
+  openVisit: (id: string) => void;
+  closeVisit: () => void;
   simulateRegisteredMail: (isHome: boolean) => Promise<Visit>;
 }
 
@@ -22,6 +26,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User>(mockUser);
   const [visits, setVisits] = useState<Visit[]>(mockVisits);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
+  const [openedVisitId, setOpenedVisitId] = useState<string | null>(null);
 
   const value = useMemo<AppStateValue>(
     () => ({
@@ -39,16 +44,26 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         };
         setFamilyMembers((current) => [...current, member]);
       },
+      updateFamilyMember: (id, relationship) => {
+        setFamilyMembers((current) =>
+          current.map((member) =>
+            member.id === id ? { ...member, relationship: relationship.trim() } : member,
+          ),
+        );
+      },
       removeFamilyMember: (id) => {
         setFamilyMembers((current) => current.filter((member) => member.id !== id));
       },
+      openedVisitId,
+      openVisit: setOpenedVisitId,
+      closeVisit: () => setOpenedVisitId(null),
       simulateRegisteredMail: async (isHome) => {
         const visit = await visitorDevice.simulateRegisteredMail(isHome);
         setVisits((current) => [visit, ...current]);
         return visit;
       },
     }),
-    [familyMembers, user, visits],
+    [familyMembers, openedVisitId, user, visits],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

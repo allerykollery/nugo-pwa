@@ -1,17 +1,17 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LineIcon } from '@/components/LineIcon';
 import { fontFamily, palette } from '@/constants/design';
 
 type NugoTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 const items = [
-  { name: 'index', label: '홈', icon: 'home-outline', activeIcon: 'home' },
-  { name: 'visits', label: '방문 기록', icon: 'reader-outline', activeIcon: 'reader' },
-  { name: 'settings', label: '설정', icon: 'options-outline', activeIcon: 'options' },
+  { name: 'index', label: '홈', icon: 'home' },
+  { name: 'visits', label: '방문 기록', icon: 'visits' },
+  { name: 'settings', label: '설정', icon: 'settings' },
 ] as const;
 
 export function NugoTabBar({ state, navigation }: NugoTabBarProps) {
@@ -43,11 +43,7 @@ export function NugoTabBar({ state, navigation }: NugoTabBarProps) {
                 if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
               }}
               style={[styles.item, focused && styles.itemActive]}>
-              <Ionicons
-                color={focused ? palette.key : '#A7AEC0'}
-                name={focused ? item.activeIcon : item.icon}
-                size={19}
-              />
+              <LineIcon color={focused ? palette.key : '#9AA3B5'} name={item.icon} size={20} />
               <Text style={[styles.label, focused && styles.labelActive]}>{item.label}</Text>
             </Pressable>
           );

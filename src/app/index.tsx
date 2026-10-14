@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,7 +7,7 @@ import { sortVisits } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
 export default function HomeScreen() {
-  const { user, visits, setIsHome } = useAppState();
+  const { user, visits, setIsHome, openVisit } = useAppState();
   const latestVisit = sortVisits(visits)[0];
 
   return (
@@ -29,9 +28,11 @@ export default function HomeScreen() {
         <Text style={styles.sectionTitle}>현재 상태</Text>
         <Card style={styles.statusCard}>
           <PresenceToggle isHome={user.isHome} onChange={setIsHome} />
-          {!user.isHome ? (
-            <Text style={styles.awayCopy}>누고가 대신 방문자를 대응하고 요약해 알려드릴게요.</Text>
-          ) : null}
+          <Text style={styles.awayCopy}>
+            {user.isHome
+              ? '방문자가 오면 누고가 바로 알려드릴게요.'
+              : '누고가 대신 방문자를 대응하고 요약해 알려드릴게요.'}
+          </Text>
         </Card>
       </View>
 
@@ -39,15 +40,13 @@ export default function HomeScreen() {
         <Text style={styles.sectionTitle}>최근 방문</Text>
         <Card style={styles.recentCard}>
           {latestVisit ? (
-            <RecentVisit visit={latestVisit} />
+            <RecentVisit onPress={() => openVisit(latestVisit.id)} visit={latestVisit} />
           ) : (
             <Text style={styles.empty}>오늘은 아직 현관 방문이 없어요.</Text>
           )}
-          <View style={styles.divider} />
           <Link href="/visits" asChild>
-            <Pressable style={({ pressed }) => [styles.historyLink, pressed && styles.pressed]}>
-              <Text style={styles.historyLinkText}>방문 기록 보기</Text>
-              <Ionicons color={palette.key} name="chevron-forward" size={16} />
+            <Pressable style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}>
+              <Text style={styles.historyButtonText}>방문 기록 보기</Text>
             </Pressable>
           </Link>
         </Card>
@@ -89,15 +88,14 @@ const styles = StyleSheet.create({
   },
   recentCard: { gap: 8 },
   empty: { color: palette.muted, fontFamily, fontSize: 14, fontWeight: '500', paddingVertical: 12 },
-  divider: { height: 1, backgroundColor: palette.line, marginTop: 8 },
-  historyLink: {
-    minHeight: 42,
-    borderRadius: 14,
-    flexDirection: 'row',
+  historyButton: {
+    minHeight: 50,
+    borderRadius: 16,
+    backgroundColor: palette.key,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
+    justifyContent: 'center',
+    marginTop: 6,
   },
-  historyLinkText: { color: palette.key, fontFamily, fontSize: 14, fontWeight: '700' },
+  historyButtonText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.7 },
 });

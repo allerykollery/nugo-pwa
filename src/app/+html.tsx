@@ -67,7 +67,7 @@ const responsiveBackground = `
   html, body, #root { min-height: 100%; background: #F4F6FB; }
   body { margin: 0; overscroll-behavior-y: none; }
   * { box-sizing: border-box; }
-  html, body, button, input, textarea, #root, #root * {
-    font-family: 'Paperlogy', sans-serif !important;
+  html, body, button, input, textarea, #root {
+    font-family: 'Paperlogy', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
   }
 `;

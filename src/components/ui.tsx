@@ -1,16 +1,13 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Link } from 'expo-router';
 import type { PropsWithChildren } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { fontFamily, palette } from '@/constants/design';
+import { emojiFont, fontFamily, palette } from '@/constants/design';
 import {
   formatClock,
   formatVisitTime,
   historyBadge,
-  homeBadge,
-  mediaLabel,
+  presenceCopy,
   visitEmoji,
   visitTitles,
   type BadgeTone,
@@ -79,7 +76,7 @@ export function PresenceToggle({
             key={option.label}
             onPress={() => onChange(option.value)}
             style={[styles.toggleItem, selected && styles.toggleItemOn]}>
-            <Text style={styles.toggleEmoji}>{option.emoji}</Text>
+            <Text style={styles.emoji}>{option.emoji}</Text>
             <Text style={[styles.toggleLabel, selected && styles.toggleLabelOn]}>{option.label}</Text>
           </Pressable>
         );
@@ -88,42 +85,43 @@ export function PresenceToggle({
   );
 }
 
-export function RecentVisit({ visit }: { visit: Visit }) {
-  const badge = homeBadge(visit);
+export function RecentVisit({ visit, onPress }: { visit: Visit; onPress: () => void }) {
+  const badge = historyBadge(visit);
   return (
-    <Link href={`/visit/${visit.id}`} asChild>
-      <Pressable style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}>
-        <Text style={styles.mark}>{visitEmoji[visit.type]}</Text>
-        <View style={styles.recentBody}>
-          <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
-          <Text style={styles.meta}>{formatVisitTime(visit.createdAt, true)}</Text>
-          <StatusBadge label={badge.label} tone={badge.tone} />
-        </View>
-      </Pressable>
-    </Link>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}>
+      <Text style={styles.emoji}>{visitEmoji[visit.type]}</Text>
+      <View style={styles.recentBody}>
+        <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
+        <Text style={styles.meta}>{formatVisitTime(visit.createdAt, true)}</Text>
+        <StatusBadge label={badge.label} tone={badge.tone} />
+        <PresenceLine wasHome={visit.userWasHome} />
+      </View>
+    </Pressable>
   );
 }
 
-export function HistoryVisit({ visit }: { visit: Visit }) {
+export function HistoryVisit({ visit, onPress }: { visit: Visit; onPress: () => void }) {
   const badge = historyBadge(visit);
-  const alert = visit.riskLevel !== 'normal';
 
   return (
-    <Link href={`/visit/${visit.id}`} asChild>
-      <Pressable style={({ pressed }) => [styles.historyCard, pressed && styles.pressed]}>
-        <View style={[styles.markPlate, alert && styles.markPlateAlert]}>
-          <Text style={styles.mark}>{visitEmoji[visit.type]}</Text>
-        </View>
-        <View style={styles.recentBody}>
-          <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
-          <Text style={styles.meta}>
-            {formatClock(visit.createdAt)} · {mediaLabel(visit)}
-          </Text>
-          <StatusBadge label={badge.label} tone={badge.tone} />
-        </View>
-        <Ionicons color="#C5CAD6" name="chevron-forward" size={18} />
-      </Pressable>
-    </Link>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.historyCard, pressed && styles.pressed]}>
+      <Text style={styles.emoji}>{visitEmoji[visit.type]}</Text>
+      <View style={styles.recentBody}>
+        <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
+        <Text style={styles.meta}>{formatClock(visit.createdAt)}</Text>
+        <StatusBadge label={badge.label} tone={badge.tone} />
+        <PresenceLine wasHome={visit.userWasHome} />
+      </View>
+    </Pressable>
+  );
+}
+
+function PresenceLine({ wasHome }: { wasHome: boolean }) {
+  return (
+    <View style={styles.presence}>
+      <Text style={styles.presenceEmoji}>{wasHome ? '🏠' : '🚶'}</Text>
+      <Text style={styles.presenceText}>{presenceCopy(wasHome)}</Text>
+    </View>
   );
 }
 
@@ -156,7 +154,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   toggleItemOn: { backgroundColor: palette.key },
-  toggleEmoji: { fontSize: 16 },
+  emoji: {
+    fontFamily: emojiFont,
+    fontSize: 24,
+    backgroundColor: 'transparent',
+    lineHeight: 30,
+  },
   toggleLabel: { color: palette.muted, fontFamily, fontSize: 15, fontWeight: '600' },
   toggleLabelOn: { color: palette.surface },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
@@ -171,18 +174,11 @@ const styles = StyleSheet.create({
     gap: 12,
     boxShadow: '0 8px 16px rgba(28, 35, 51, 0.04)',
   },
-  markPlate: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
-    backgroundColor: palette.keySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markPlateAlert: { backgroundColor: palette.dangerSoft },
-  mark: { fontSize: 22 },
   recentBody: { flex: 1, gap: 4 },
   itemTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
   meta: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '500' },
+  presence: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  presenceEmoji: { fontFamily: emojiFont, fontSize: 13, backgroundColor: 'transparent' },
+  presenceText: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500' },
   pressed: { opacity: 0.72 },
 });

@@ -1,8 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LineIcon } from '@/components/LineIcon';
 import { MediaViewer } from '@/components/MediaViewer';
 import { Screen, StatusBadge } from '@/components/ui';
 import { fontFamily, palette } from '@/constants/design';
@@ -19,7 +19,7 @@ export default function VisitDetailScreen() {
     return (
       <Screen>
         <Pressable accessibilityLabel="뒤로 가기" onPress={() => router.back()} style={styles.back}>
-          <Ionicons color={palette.ink} name="arrow-back" size={18} />
+          <LineIcon color={palette.key} name="close" size={18} />
         </Pressable>
         <Text style={styles.missing}>방문 기록을 찾을 수 없습니다.</Text>
       </Screen>
@@ -37,7 +37,7 @@ export default function VisitDetailScreen() {
     <Screen>
       <View style={styles.header}>
         <Pressable accessibilityLabel="뒤로 가기" onPress={() => router.back()} style={styles.back}>
-          <Ionicons color={palette.ink} name="arrow-back" size={18} />
+          <LineIcon color={palette.key} name="close" size={18} />
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>{visitTitles[visit.type]}</Text>

@@ -1,17 +1,37 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { KoreanTextInput } from '@/components/KoreanTextInput';
 import { Card, Screen } from '@/components/ui';
-import { fontFamily, palette } from '@/constants/design';
+import { emojiFont, fontFamily, palette } from '@/constants/design';
 import { useAppState } from '@/state/AppState';
+import type { FamilyMember } from '@/types/domain';
+
+const RELATION_OPTIONS = [
+  '엄마',
+  '아빠',
+  '친할머니',
+  '친할아버지',
+  '동생',
+  '외할아버지',
+  '외할머니',
+  '누나',
+  '언니',
+  '형',
+  '오빠',
+  '직접 입력',
+] as const;
 
 export default function SettingsScreen() {
-  const { user, setName, familyMembers, addFamilyMember, removeFamilyMember } = useAppState();
+  const { user, setName, familyMembers, addFamilyMember, updateFamilyMember, removeFamilyMember } = useAppState();
   const [name, setDraftName] = useState(user.name);
   const [saved, setSaved] = useState(false);
-  const [relationship, setRelationship] = useState('');
+  const [selectedRelation, setSelectedRelation] = useState<string | null>(null);
+  const [customRelation, setCustomRelation] = useState('');
   const [memberName, setMemberName] = useState('');
-  const canAdd = relationship.trim().length > 0 && memberName.trim().length > 0;
+  const [formKey, setFormKey] = useState(0);
+  const relationship = selectedRelation === '직접 입력' ? customRelation.trim() : (selectedRelation ?? '');
+  const canAdd = memberName.trim().length > 0 && relationship.length > 0;
 
   const saveName = () => {
     const nextName = name.trim();
@@ -24,8 +44,10 @@ export default function SettingsScreen() {
   const addMember = () => {
     if (!canAdd) return;
     addFamilyMember(relationship, memberName);
-    setRelationship('');
+    setSelectedRelation(null);
+    setCustomRelation('');
     setMemberName('');
+    setFormKey((current) => current + 1);
   };
 
   return (
@@ -35,15 +57,14 @@ export default function SettingsScreen() {
       <Card style={styles.card}>
         <Text style={styles.label}>사용자 이름</Text>
         <View style={styles.nameRow}>
-          <TextInput
+          <KoreanTextInput
             accessibilityLabel="사용자 이름"
             onChangeText={(value) => {
               setDraftName(value);
               setSaved(false);
             }}
             placeholder="김누고"
-            placeholderTextColor="#B0B6C4"
-            style={styles.input}
+            style={styles.flexInput}
             value={name}
           />
           <Pressable
@@ -64,43 +85,36 @@ export default function SettingsScreen() {
           <Text style={styles.familyEmoji}>👨‍👩‍👧</Text>
           <View style={styles.familyHeadingText}>
             <Text style={styles.label}>가족 구성원</Text>
-            <Text style={styles.helperTight}>관계와 이름을 자유롭게 추가할 수 있어요.</Text>
+            <Text style={styles.helperTight}>관계를 고르고 이름을 적으면 추가할 수 있어요.</Text>
           </View>
         </View>
 
         {familyMembers.length ? (
           <View style={styles.memberList}>
             {familyMembers.map((member) => (
-              <View key={member.id} style={styles.member}>
-                <Text style={styles.relationship}>{member.relationship}</Text>
-                <Text numberOfLines={1} style={styles.memberName}>
-                  {member.name}
-                </Text>
-                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => removeFamilyMember(member.id)}>
-                  <Text style={styles.remove}>삭제</Text>
-                </Pressable>
-              </View>
+              <FamilyRow
+                key={member.id}
+                member={member}
+                onRemove={() => removeFamilyMember(member.id)}
+                onUpdate={(next) => updateFamilyMember(member.id, next)}
+              />
             ))}
           </View>
         ) : (
           <Text style={styles.empty}>아직 추가된 가족이 없어요.</Text>
         )}
 
-        <View style={styles.addForm}>
-          <TextInput
-            accessibilityLabel="가족 관계"
-            onChangeText={setRelationship}
-            placeholder="관계  예: 엄마"
-            placeholderTextColor="#B0B6C4"
-            style={[styles.input, styles.formInput]}
-            value={relationship}
+        <View key={formKey} style={styles.addForm}>
+          <RelationPicker
+            custom={customRelation}
+            onCustomChange={setCustomRelation}
+            onSelect={setSelectedRelation}
+            selected={selectedRelation}
           />
-          <TextInput
+          <KoreanTextInput
             accessibilityLabel="가족 이름"
             onChangeText={setMemberName}
             placeholder="이름"
-            placeholderTextColor="#B0B6C4"
-            style={[styles.input, styles.formInput]}
             value={memberName}
           />
           <Pressable
@@ -116,6 +130,111 @@ export default function SettingsScreen() {
   );
 }
 
+function FamilyRow({
+  member,
+  onUpdate,
+  onRemove,
+}: {
+  member: FamilyMember;
+  onUpdate: (relationship: string) => void;
+  onRemove: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const preset = RELATION_OPTIONS.includes(member.relationship as (typeof RELATION_OPTIONS)[number]);
+  const [selected, setSelected] = useState<string | null>(preset ? member.relationship : '직접 입력');
+  const [custom, setCustom] = useState(preset ? '' : member.relationship);
+  const nextRelationship = selected === '직접 입력' ? custom.trim() : (selected ?? '');
+
+  const save = () => {
+    if (!nextRelationship) return;
+    onUpdate(nextRelationship);
+    setEditing(false);
+  };
+
+  return (
+    <View style={[styles.member, editing && styles.memberEditing]}>
+      {editing ? (
+        <View style={styles.editBlock}>
+          <RelationPicker custom={custom} onCustomChange={setCustom} onSelect={setSelected} selected={selected} />
+          <Pressable accessibilityRole="button" onPress={save} style={styles.miniButton}>
+            <Text style={styles.miniText}>완료</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <Text style={styles.relationship}>{member.relationship}</Text>
+          <Text numberOfLines={1} style={styles.memberName}>
+            {member.name}
+          </Text>
+          <View style={styles.memberActions}>
+            <Pressable accessibilityRole="button" onPress={() => setEditing(true)} style={styles.miniButton}>
+              <Text style={styles.miniText}>수정</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={onRemove} style={styles.miniButton}>
+              <Text style={styles.removeText}>삭제</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+function RelationPicker({
+  selected,
+  custom,
+  onSelect,
+  onCustomChange,
+}: {
+  selected: string | null;
+  custom: string;
+  onSelect: (option: string) => void;
+  onCustomChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <View style={styles.picker}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setOpen((current) => !current)}
+        style={styles.pickerButton}>
+        <Text style={[styles.pickerLabel, !selected && styles.pickerPlaceholder]}>
+          {selected ?? '관계를 선택하세요'}
+        </Text>
+        <Text style={styles.pickerChevron}>{open ? '▴' : '▾'}</Text>
+      </Pressable>
+      {open ? (
+        <View style={styles.menu}>
+          {RELATION_OPTIONS.map((option) => {
+            const active = selected === option;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                key={option}
+                onPress={() => {
+                  onSelect(option);
+                  setOpen(false);
+                }}
+                style={[styles.option, active && styles.optionActive]}>
+                <Text style={[styles.optionText, active && styles.optionTextActive]}>{option}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      {selected === '직접 입력' ? (
+        <KoreanTextInput
+          accessibilityLabel="관계 직접 입력"
+          onChangeText={onCustomChange}
+          placeholder="관계를 입력하세요"
+          value={custom}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   title: {
     color: palette.ink,
@@ -128,16 +247,7 @@ const styles = StyleSheet.create({
   card: { gap: 12 },
   label: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
   nameRow: { flexDirection: 'row', gap: 8 },
-  input: {
-    minHeight: 48,
-    borderRadius: 14,
-    backgroundColor: palette.soft,
-    paddingHorizontal: 14,
-    color: palette.ink,
-    fontFamily,
-    fontSize: 15,
-    fontWeight: '500',
-  },
+  flexInput: { flex: 1 },
   saveButton: {
     minWidth: 68,
     borderRadius: 14,
@@ -151,45 +261,63 @@ const styles = StyleSheet.create({
   helperTight: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18, marginTop: 3 },
   saved: { color: palette.success, fontFamily, fontSize: 12, fontWeight: '600' },
   familyHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  familyEmoji: { fontSize: 24 },
+  familyEmoji: { fontFamily: emojiFont, fontSize: 24, backgroundColor: 'transparent' },
   familyHeadingText: { flex: 1 },
   memberList: { gap: 8 },
   member: {
-    minHeight: 48,
+    minHeight: 52,
     borderRadius: 16,
     backgroundColor: palette.soft,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  relationship: {
-    color: palette.key,
-    backgroundColor: palette.surface,
-    overflow: 'hidden',
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    fontFamily,
-    fontSize: 12,
-    fontWeight: '700',
-  },
+  memberEditing: { alignItems: 'stretch' },
+  relationship: { color: palette.key, fontFamily, fontSize: 13, fontWeight: '700' },
   memberName: { flex: 1, color: palette.ink, fontFamily, fontSize: 15, fontWeight: '600' },
-  remove: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
+  memberActions: { flexDirection: 'row', gap: 6 },
+  miniButton: {
+    minHeight: 30,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.surface,
+  },
+  miniText: { color: palette.key, fontFamily, fontSize: 12, fontWeight: '700' },
+  removeText: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
+  editBlock: { flex: 1, gap: 8 },
   empty: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '500' },
-  addForm: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  formInput: { flexGrow: 1, flexBasis: 120 },
+  addForm: { gap: 8 },
   addButton: {
-    minWidth: 68,
     minHeight: 48,
     borderRadius: 14,
     backgroundColor: palette.key,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
   },
-  addButtonDisabled: { backgroundColor: palette.keySoft },
+  addButtonDisabled: { backgroundColor: '#E6E9F1' },
   addText: { color: palette.surface, fontFamily, fontSize: 14, fontWeight: '700' },
   addTextDisabled: { color: '#A7AEC0' },
+  picker: { gap: 8 },
+  pickerButton: {
+    minHeight: 48,
+    borderRadius: 14,
+    backgroundColor: palette.soft,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pickerLabel: { color: palette.ink, fontFamily, fontSize: 15, fontWeight: '600' },
+  pickerPlaceholder: { color: '#B0B6C4', fontWeight: '500' },
+  pickerChevron: { color: palette.key, fontSize: 12 },
+  menu: { borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, overflow: 'hidden' },
+  option: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 14 },
+  optionActive: { backgroundColor: palette.keySoft },
+  optionText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '500' },
+  optionTextActive: { color: palette.key, fontWeight: '700' },
   pressed: { opacity: 0.72 },
 });

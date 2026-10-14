@@ -18,6 +18,7 @@ class MockVisitorDeviceGateway implements VisitorDeviceGateway {
         createdAt,
         status: 'declined',
         riskLevel: 'normal',
+        userWasHome: false,
         media: {
           type: 'photo',
           uri: null,
@@ -38,6 +39,7 @@ class MockVisitorDeviceGateway implements VisitorDeviceGateway {
       createdAt,
       status: 'action_required',
       riskLevel: 'normal',
+      userWasHome: true,
       media: {
         type: 'photo',
         uri: null,

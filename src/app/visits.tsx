@@ -1,12 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { HistoryVisit, Screen } from '@/components/ui';
-import { fontFamily, palette } from '@/constants/design';
+import { emojiFont, fontFamily, palette } from '@/constants/design';
 import { groupVisits } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
 export default function VisitsScreen() {
-  const { visits } = useAppState();
+  const { visits, openVisit } = useAppState();
   const groups = groupVisits(visits);
 
   return (
@@ -17,7 +17,7 @@ export default function VisitsScreen() {
       </View>
 
       <View style={styles.notice}>
-        <Text style={styles.noticeEmoji}>📷</Text>
+        <Text style={styles.noticeEmoji}>📸</Text>
         <Text style={styles.noticeText}>일반 방문은 사진 1장, 이상 상황은 영상으로 남겨요.</Text>
       </View>
 
@@ -28,7 +28,7 @@ export default function VisitsScreen() {
             <Text style={styles.groupCount}>{group.visits.length}건</Text>
           </View>
           {group.visits.map((visit) => (
-            <HistoryVisit key={visit.id} visit={visit} />
+            <HistoryVisit key={visit.id} onPress={() => openVisit(visit.id)} visit={visit} />
           ))}
         </View>
       ))}
@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  noticeEmoji: { fontSize: 15 },
+  noticeEmoji: { fontFamily: emojiFont, fontSize: 16, backgroundColor: 'transparent' },
   noticeText: { flex: 1, color: palette.key, fontFamily, fontSize: 12, fontWeight: '600', lineHeight: 18 },
   group: { gap: 10 },
   groupHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },

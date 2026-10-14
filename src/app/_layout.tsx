@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { NugoTabBar } from '@/components/TabBar';
+import { VisitPopup } from '@/components/VisitPopup';
 import { palette } from '@/constants/design';
 import { AppStateProvider } from '@/state/AppState';
 
@@ -23,6 +24,7 @@ export default function RootLayout() {
         <Tabs.Screen name="settings" options={{ title: '설정' }} />
         <Tabs.Screen name="visit/[id]" options={{ href: null }} />
       </Tabs>
+      <VisitPopup />
     </AppStateProvider>
   );
 }
