@@ -2,14 +2,17 @@ import { createContext, type PropsWithChildren, useContext, useMemo, useState } 
 
 import { mockUser, mockVisits } from '@/data/mockData';
 import { visitorDevice } from '@/services/visitorDevice';
-import type { User, Visit } from '@/types/domain';
+import type { FamilyMember, User, Visit } from '@/types/domain';
 
 interface AppStateValue {
   user: User;
   visits: Visit[];
+  familyMembers: FamilyMember[];
   setIsHome: (isHome: boolean) => void;
   setName: (name: string) => void;
   setPushToken: (token: string) => void;
+  addFamilyMember: (relationship: string, name: string) => void;
+  removeFamilyMember: (id: string) => void;
   simulateRegisteredMail: (isHome: boolean) => Promise<Visit>;
 }
 
@@ -18,21 +21,34 @@ const AppStateContext = createContext<AppStateValue | null>(null);
 export function AppStateProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User>(mockUser);
   const [visits, setVisits] = useState<Visit[]>(mockVisits);
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
 
   const value = useMemo<AppStateValue>(
     () => ({
       user,
       visits,
+      familyMembers,
       setIsHome: (isHome) => setUser((current) => ({ ...current, isHome })),
       setName: (name) => setUser((current) => ({ ...current, name })),
       setPushToken: (pushToken) => setUser((current) => ({ ...current, pushToken })),
+      addFamilyMember: (relationship, name) => {
+        const member: FamilyMember = {
+          id: `family-${Date.now()}`,
+          relationship: relationship.trim(),
+          name: name.trim(),
+        };
+        setFamilyMembers((current) => [...current, member]);
+      },
+      removeFamilyMember: (id) => {
+        setFamilyMembers((current) => current.filter((member) => member.id !== id));
+      },
       simulateRegisteredMail: async (isHome) => {
         const visit = await visitorDevice.simulateRegisteredMail(isHome);
         setVisits((current) => [visit, ...current]);
         return visit;
       },
     }),
-    [user, visits],
+    [familyMembers, user, visits],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

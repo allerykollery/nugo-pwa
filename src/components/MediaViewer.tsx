@@ -146,8 +146,8 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { color: palette.blue, fontSize: 10, fontWeight: '900', letterSpacing: 1.5 },
-  title: { color: palette.ink, fontSize: 21, fontWeight: '900', marginTop: 3 },
+  kicker: { color: palette.key, fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
+  title: { color: palette.ink, fontSize: 21, fontWeight: '800', marginTop: 3 },
   close: {
     width: 42,
     height: 42,

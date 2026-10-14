@@ -29,7 +29,45 @@ export default function Root({ children }: PropsWithChildren) {
 }
 
 const responsiveBackground = `
-  html, body, #root { min-height: 100%; background: #F6F7FB; }
+  @font-face {
+    font-family: 'Paperlogy';
+    src: url('/fonts/Paperlogy-4Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Paperlogy';
+    src: url('/fonts/Paperlogy-5Medium.woff2') format('woff2');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Paperlogy';
+    src: url('/fonts/Paperlogy-6SemiBold.woff2') format('woff2');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Paperlogy';
+    src: url('/fonts/Paperlogy-7Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Paperlogy';
+    src: url('/fonts/Paperlogy-8ExtraBold.woff2') format('woff2');
+    font-weight: 800;
+    font-style: normal;
+    font-display: swap;
+  }
+  html, body, #root { min-height: 100%; background: #F4F6FB; }
   body { margin: 0; overscroll-behavior-y: none; }
   * { box-sizing: border-box; }
+  html, body, button, input, textarea, #root, #root * {
+    font-family: 'Paperlogy', sans-serif !important;
+  }
 `;

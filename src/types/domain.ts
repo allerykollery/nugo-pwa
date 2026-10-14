@@ -18,6 +18,12 @@ export interface User {
   pushToken: string | null;
 }
 
+export interface FamilyMember {
+  id: string;
+  relationship: string;
+  name: string;
+}
+
 export interface Visit {
   id: string;
   type: VisitType;

@@ -1,55 +1,70 @@
-import { useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { MediaViewer } from '@/components/MediaViewer';
-import { Card, Eyebrow, Screen, Title, VisitCard } from '@/components/ui';
-import { palette } from '@/constants/design';
-import { sortVisits } from '@/lib/visits';
+import { HistoryVisit, Screen } from '@/components/ui';
+import { fontFamily, palette } from '@/constants/design';
+import { groupVisits } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
-import type { Visit } from '@/types/domain';
 
 export default function VisitsScreen() {
   const { visits } = useAppState();
-  const [selectedVisit, setSelectedVisit] = useState<Visit | null>(null);
-  const openMedia = (visit: Visit) => {
-    if (Platform.OS === 'web') {
-      (document.activeElement as HTMLElement | null)?.blur();
-    }
-    setSelectedVisit(visit);
-  };
+  const groups = groupVisits(visits);
 
   return (
     <Screen>
-      <Eyebrow>VISIT HISTORY</Eyebrow>
-      <Title detail={`${visits.length}건`}>방문 기록</Title>
-      <Text style={styles.description}>NUGO가 응대한 모든 현관 방문을 확인하세요.</Text>
-      <View style={styles.guide}>
-        <Text style={styles.guideText}>
-          일반 방문은 사진으로, 이상 징후가 감지된 상황은 영상으로 기록됩니다.
-        </Text>
+      <View style={styles.header}>
+        <Text style={styles.title}>방문 기록</Text>
+        <Text style={styles.description}>누고의 응대 내용과 결과를 확인하세요.</Text>
       </View>
-      <Card style={styles.list}>
-        {sortVisits(visits).map((visit) => (
-          <VisitCard key={visit.id} onOpenMedia={openMedia} visit={visit} />
-        ))}
-        {!visits.length ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>아직 방문 기록이 없어요</Text>
-            <Text style={styles.emptyText}>개발자 테스트에서 첫 방문을 만들어보세요.</Text>
+
+      <View style={styles.notice}>
+        <Text style={styles.noticeEmoji}>📷</Text>
+        <Text style={styles.noticeText}>일반 방문은 사진 1장, 이상 상황은 영상으로 남겨요.</Text>
+      </View>
+
+      {groups.map((group) => (
+        <View key={group.label} style={styles.group}>
+          <View style={styles.groupHeader}>
+            <Text style={styles.groupTitle}>{group.label}</Text>
+            <Text style={styles.groupCount}>{group.visits.length}건</Text>
           </View>
-        ) : null}
-      </Card>
-      <MediaViewer onClose={() => setSelectedVisit(null)} visit={selectedVisit} />
+          {group.visits.map((visit) => (
+            <HistoryVisit key={visit.id} visit={visit} />
+          ))}
+        </View>
+      ))}
+
+      {!groups.length ? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyEmoji}>🚪</Text>
+          <Text style={styles.emptyTitle}>아직 방문 기록이 없어요</Text>
+          <Text style={styles.emptyText}>현관에서 누군가가 감지되면 이곳에 정리됩니다.</Text>
+        </View>
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  description: { color: palette.muted, fontSize: 14, lineHeight: 21, marginTop: -10 },
-  guide: { backgroundColor: palette.blueSoft, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
-  guideText: { color: palette.green, fontSize: 12, lineHeight: 18, fontWeight: '700' },
-  list: { paddingVertical: 0 },
-  empty: { alignItems: 'center', paddingVertical: 48, gap: 6 },
-  emptyTitle: { color: palette.ink, fontWeight: '800', fontSize: 16 },
-  emptyText: { color: palette.muted, fontSize: 13 },
+  header: { gap: 8, paddingTop: 12 },
+  title: { color: palette.ink, fontFamily, fontSize: 32, fontWeight: '800', letterSpacing: -0.6 },
+  description: { color: palette.muted, fontFamily, fontSize: 14, fontWeight: '500', lineHeight: 21 },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: palette.keySoft,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  noticeEmoji: { fontSize: 15 },
+  noticeText: { flex: 1, color: palette.key, fontFamily, fontSize: 12, fontWeight: '600', lineHeight: 18 },
+  group: { gap: 10 },
+  groupHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },
+  groupTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
+  groupCount: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 48 },
+  emptyEmoji: { fontSize: 28, marginBottom: 4 },
+  emptyTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
+  emptyText: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '500' },
 });
