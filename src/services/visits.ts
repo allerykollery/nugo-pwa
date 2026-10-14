@@ -1,44 +1,81 @@
 import {
   collection,
-  getDocs,
+  onSnapshot,
   orderBy,
   query,
-  setDoc,
-  doc,
+  Timestamp,
+  type Unsubscribe,
 } from 'firebase/firestore';
 
-import { mockVisits } from '@/data/mockData';
-import { getFirebaseDb, isFirebaseConfigured } from '@/services/firebase';
-import type { Visit } from '@/types/domain';
+import { getFirebaseDb } from '@/services/firebase';
+import type { Visit, VisitRiskLevel, VisitStatus, VisitType } from '@/types/domain';
 
-export interface VisitsRepository {
-  list(): Promise<Visit[]>;
-  save(visit: Visit): Promise<void>;
+const visitTypes = new Set<VisitType>(['registered_mail', 'delivery', 'delivery_food', 'guest', 'unknown']);
+
+function toIso(value: unknown) {
+  if (value instanceof Timestamp) return value.toDate().toISOString();
+  if (
+    value &&
+    typeof value === 'object' &&
+    'toDate' in value &&
+    typeof (value as { toDate?: unknown }).toDate === 'function'
+  ) {
+    const date = (value as { toDate: () => Date }).toDate();
+    if (date instanceof Date && !Number.isNaN(date.getTime())) return date.toISOString();
+  }
+  if (typeof value === 'string' && !Number.isNaN(Date.parse(value))) return new Date(value).toISOString();
+  return null;
 }
 
-class MockVisitsRepository implements VisitsRepository {
-  async list() {
-    return [...mockVisits];
-  }
+export function mapVisitDocument(id: string, data: Record<string, unknown>): Visit | null {
+  const createdAt = toIso(data.createdAt);
+  if (!createdAt) return null;
 
-  async save(_visit: Visit) {
-    // The app state owns mock persistence during this prototype stage.
-  }
+  const rawType = typeof data.type === 'string' ? data.type : 'unknown';
+  const type: VisitType = visitTypes.has(rawType as VisitType) ? (rawType as VisitType) : 'unknown';
+  const purposeText = typeof data.purposeText === 'string' ? data.purposeText : '';
+  const result = typeof data.result === 'string' ? data.result : '';
+  const mediaUrl = typeof data.mediaUrl === 'string' && data.mediaUrl.length > 0 ? data.mediaUrl : null;
+  const mediaType = data.mediaType === 'video' ? 'video' : 'photo';
+
+  let status: VisitStatus = 'action_required';
+  let riskLevel: VisitRiskLevel = 'normal';
+  if (data.status === 'ai_completed') status = 'completed';
+  if (data.status === 'needs_check') riskLevel = 'unusual';
+
+  return {
+    id,
+    type,
+    visitorTranscript: purposeText,
+    recipientName: null,
+    recipientMatched: data.recipientMatched === true,
+    aiResponse: result,
+    summary: result,
+    requiresAction: data.status !== 'ai_completed',
+    createdAt,
+    status,
+    riskLevel,
+    ...(typeof data.userWasHome === 'boolean' ? { userWasHome: data.userWasHome } : {}),
+    media: {
+      type: mediaType,
+      uri: mediaUrl,
+      capturedAt: createdAt,
+      ...(typeof data.durationSeconds === 'number' ? { durationSeconds: data.durationSeconds } : {}),
+    },
+  };
 }
 
-class FirestoreVisitsRepository implements VisitsRepository {
-  async list() {
-    const snapshot = await getDocs(
-      query(collection(getFirebaseDb(), 'visits'), orderBy('createdAt', 'desc')),
-    );
-    return snapshot.docs.map((item) => item.data() as Visit);
-  }
-
-  async save(visit: Visit) {
-    await setDoc(doc(getFirebaseDb(), 'visits', visit.id), visit);
-  }
+export function subscribeVisits(onData: (visits: Visit[]) => void, onError: () => void): Unsubscribe {
+  return onSnapshot(
+    query(collection(getFirebaseDb(), 'visits'), orderBy('createdAt', 'desc')),
+    (snapshot) => {
+      onData(
+        snapshot.docs.flatMap((item) => {
+          const visit = mapVisitDocument(item.id, item.data() as Record<string, unknown>);
+          return visit ? [visit] : [];
+        }),
+      );
+    },
+    () => onError(),
+  );
 }
-
-export const visitsRepository: VisitsRepository = isFirebaseConfigured
-  ? new FirestoreVisitsRepository()
-  : new MockVisitsRepository();

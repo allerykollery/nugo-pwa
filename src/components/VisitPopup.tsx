@@ -41,10 +41,12 @@ export function VisitPopup() {
 
             <View style={styles.facts}>
               <StatusBadge label={badge.label} tone={badge.tone} />
-              <View style={styles.presence}>
-                <Text style={styles.presenceEmoji}>{visit.userWasHome ? '🏠' : '🚶'}</Text>
-                <Text style={styles.presenceText}>{presenceCopy(visit.userWasHome)}</Text>
-              </View>
+              {typeof visit.userWasHome === 'boolean' ? (
+                <View style={styles.presence}>
+                  <Text style={styles.presenceEmoji}>{visit.userWasHome ? '🏠' : '🚶'}</Text>
+                  <Text style={styles.presenceText}>{presenceCopy(visit.userWasHome)}</Text>
+                </View>
+              ) : null}
             </View>
 
             <Field label="방문자가 말한 내용" value={`“${visit.visitorTranscript}”`} />

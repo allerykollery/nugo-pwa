@@ -6,8 +6,18 @@ import { groupVisits } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
 export default function VisitsScreen() {
-  const { visits, openVisit } = useAppState();
+  const { visits, openVisit, visitsReady, visitsError } = useAppState();
   const groups = groupVisits(visits);
+  const emptyTitle = !visitsReady
+    ? '방문 기록을 불러오는 중이에요'
+    : visitsError
+      ? visitsError
+      : '아직 방문 기록이 없어요';
+  const emptyText = !visitsReady
+    ? '잠시만 기다려 주세요.'
+    : visitsError
+      ? '연결 상태를 확인한 뒤 다시 열어주세요.'
+      : '현관에서 누군가가 감지되면 이곳에 정리됩니다.';
 
   return (
     <Screen>
@@ -36,8 +46,8 @@ export default function VisitsScreen() {
       {!groups.length ? (
         <View style={styles.empty}>
           <Text style={styles.emptyEmoji}>🚪</Text>
-          <Text style={styles.emptyTitle}>아직 방문 기록이 없어요</Text>
-          <Text style={styles.emptyText}>현관에서 누군가가 감지되면 이곳에 정리됩니다.</Text>
+          <Text style={styles.emptyTitle}>{emptyTitle}</Text>
+          <Text style={styles.emptyText}>{emptyText}</Text>
         </View>
       ) : null}
     </Screen>

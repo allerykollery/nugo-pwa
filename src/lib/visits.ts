@@ -36,7 +36,9 @@ export function presenceCopy(wasHome: boolean) {
 }
 
 export function mediaLabel(visit: Visit) {
-  if (visit.media.type === 'video') return `영상 ${visit.media.durationSeconds ?? 0}초`;
+  if (visit.media.type === 'video') {
+    return typeof visit.media.durationSeconds === 'number' ? `영상 ${visit.media.durationSeconds}초` : '영상';
+  }
   return '사진 1장';
 }
 
@@ -56,7 +58,6 @@ export function formatDayLabel(value: string) {
   };
   const diff = Math.round((start(new Date()) - start(new Date(value))) / 86_400_000);
   if (diff === 0) return '오늘';
-  if (diff === 1) return '어제';
   const date = new Date(value);
   return `${date.getMonth() + 1}월 ${date.getDate()}일`;
 }

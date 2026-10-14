@@ -36,7 +36,7 @@ export interface Visit {
   createdAt: string;
   status: VisitStatus;
   riskLevel: VisitRiskLevel;
-  userWasHome: boolean;
+  userWasHome?: boolean;
   media: VisitMedia;
 }
 

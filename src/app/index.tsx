@@ -7,8 +7,15 @@ import { sortVisits } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
 export default function HomeScreen() {
-  const { user, visits, setIsHome, openVisit } = useAppState();
+  const { user, visits, setIsHome, openVisit, visitsReady, visitsError, settingsError } = useAppState();
   const latestVisit = sortVisits(visits)[0];
+  const recentMessage = latestVisit
+    ? null
+    : !visitsReady
+      ? '방문 기록을 불러오는 중이에요.'
+      : visitsError
+        ? visitsError
+        : '오늘은 아직 현관 방문이 없어요.';
 
   return (
     <Screen>
@@ -33,6 +40,7 @@ export default function HomeScreen() {
               ? '방문자가 오면 누고가 바로 알려드릴게요.'
               : '누고가 대신 방문자를 대응하고 요약해 알려드릴게요.'}
           </Text>
+          {settingsError ? <Text style={styles.awayCopy}>{settingsError}</Text> : null}
         </Card>
       </View>
 
@@ -42,7 +50,7 @@ export default function HomeScreen() {
           {latestVisit ? (
             <RecentVisit onPress={() => openVisit(latestVisit.id)} visit={latestVisit} />
           ) : (
-            <Text style={styles.empty}>오늘은 아직 현관 방문이 없어요.</Text>
+            <Text style={styles.empty}>{recentMessage}</Text>
           )}
         </Card>
         <Pressable

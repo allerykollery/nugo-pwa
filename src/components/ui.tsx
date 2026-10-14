@@ -94,7 +94,7 @@ export function RecentVisit({ visit, onPress }: { visit: Visit; onPress: () => v
         <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
         <Text style={styles.meta}>{formatVisitTime(visit.createdAt, true)}</Text>
         <StatusBadge label={badge.label} tone={badge.tone} />
-        <PresenceLine wasHome={visit.userWasHome} />
+        {typeof visit.userWasHome === 'boolean' ? <PresenceLine wasHome={visit.userWasHome} /> : null}
       </View>
     </Pressable>
   );
@@ -110,7 +110,7 @@ export function HistoryVisit({ visit, onPress }: { visit: Visit; onPress: () => 
         <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
         <Text style={styles.meta}>{formatClock(visit.createdAt)}</Text>
         <StatusBadge label={badge.label} tone={badge.tone} />
-        <PresenceLine wasHome={visit.userWasHome} />
+        {typeof visit.userWasHome === 'boolean' ? <PresenceLine wasHome={visit.userWasHome} /> : null}
       </View>
     </Pressable>
   );

@@ -23,9 +23,12 @@ const RELATION_OPTIONS = [
 ] as const;
 
 export default function SettingsScreen() {
-  const { user, setName, familyMembers, addFamilyMember, updateFamilyMember, removeFamilyMember } = useAppState();
-  const [name, setDraftName] = useState(user.name);
+  const { user, setName, familyMembers, addFamilyMember, updateFamilyMember, removeFamilyMember, settingsError } =
+    useAppState();
+  const [draftName, setDraftName] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const name = draftName ?? user.name;
   const [selectedRelation, setSelectedRelation] = useState<string | null>(null);
   const [customRelation, setCustomRelation] = useState('');
   const [memberName, setMemberName] = useState('');
@@ -33,12 +36,18 @@ export default function SettingsScreen() {
   const relationship = selectedRelation === '직접 입력' ? customRelation.trim() : (selectedRelation ?? '');
   const canAdd = memberName.trim().length > 0 && relationship.length > 0;
 
-  const saveName = () => {
+  const saveName = async () => {
     const nextName = name.trim();
     if (!nextName) return;
-    setName(nextName);
-    setDraftName(nextName);
-    setSaved(true);
+    try {
+      await setName(nextName);
+      setDraftName(null);
+      setSaveError(false);
+      setSaved(true);
+    } catch {
+      setSaved(false);
+      setSaveError(true);
+    }
   };
 
   const addMember = () => {
@@ -62,6 +71,7 @@ export default function SettingsScreen() {
             onChangeText={(value) => {
               setDraftName(value);
               setSaved(false);
+              setSaveError(false);
             }}
             placeholder="김누고"
             style={styles.flexInput}
@@ -78,6 +88,7 @@ export default function SettingsScreen() {
           별명, 줄임명 등의 입력을 지양해주세요. 거주자의 이름을 풀네임으로 작성해주세요.
         </Text>
         {saved ? <Text style={styles.saved}>저장되었습니다.</Text> : null}
+        {saveError || settingsError ? <Text style={styles.saveError}>{saveError ? '이름을 저장하지 못했어요.' : settingsError}</Text> : null}
       </Card>
 
       <Card style={styles.card}>
@@ -260,6 +271,7 @@ const styles = StyleSheet.create({
   helper: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18 },
   helperTight: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18, marginTop: 3 },
   saved: { color: palette.success, fontFamily, fontSize: 12, fontWeight: '600' },
+  saveError: { color: palette.danger, fontFamily, fontSize: 12, fontWeight: '600' },
   familyHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   familyEmoji: { fontFamily: emojiFont, fontSize: 24, backgroundColor: 'transparent' },
   familyHeadingText: { flex: 1 },

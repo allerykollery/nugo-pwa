@@ -9,7 +9,7 @@ function atOffset(dayOffset: number, hours: number, minutes: number) {
 
 export const mockUser: User = {
   id: 'user-yoonseo',
-  name: '윤서',
+  name: '이주아',
   isHome: true,
   pushToken: null,
 };

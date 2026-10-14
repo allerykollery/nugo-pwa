@@ -2,20 +2,18 @@ import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  apiKey: 'AIzaSyCDzGD6kRaLCs3Wgja7g5OQZhUL6ZOv7lA',
+  authDomain: 'nugo-8de47.firebaseapp.com',
+  projectId: 'nugo-8de47',
+  storageBucket: 'nugo-8de47.firebasestorage.app',
+  messagingSenderId: '877031116237',
+  appId: '1:877031116237:web:112d96dfe378b94a05c884',
+  measurementId: 'G-EWWK58EXQD',
 };
 
-export const isFirebaseConfigured = Object.values(firebaseConfig).every(Boolean);
+export const isFirebaseConfigured = true;
 
 export function getFirebaseApp(): FirebaseApp {
-  if (!isFirebaseConfigured) {
-    throw new Error('Firebase 환경변수가 설정되지 않았습니다.');
-  }
   return getApps().length ? getApp() : initializeApp(firebaseConfig);
 }
 
