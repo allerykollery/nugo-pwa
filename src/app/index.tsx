@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card, PresenceToggle, RecentVisit, Screen } from '@/components/ui';
@@ -44,33 +44,34 @@ export default function HomeScreen() {
           ) : (
             <Text style={styles.empty}>오늘은 아직 현관 방문이 없어요.</Text>
           )}
-          <Link href="/visits" asChild>
-            <Pressable style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}>
-              <Text style={styles.historyButtonText}>방문 기록 보기</Text>
-            </Pressable>
-          </Link>
         </Card>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/visits')}
+          style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}>
+          <Text style={styles.historyButtonText}>방문 기록 보기</Text>
+        </Pressable>
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  brand: { alignItems: 'center', gap: 2, paddingTop: 18, paddingBottom: 8 },
+  brand: { alignItems: 'center', gap: 2, paddingTop: 8, paddingBottom: 2 },
   logoPlate: {
-    width: 92,
-    height: 92,
-    borderRadius: 28,
+    width: 76,
+    height: 76,
+    borderRadius: 24,
     backgroundColor: palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: '0 10px 18px rgba(28, 35, 51, 0.05)',
   },
-  logo: { width: 74, height: 74 },
+  logo: { width: 62, height: 62 },
   wordmark: {
     color: palette.key,
     fontFamily,
-    fontSize: 34,
+    fontSize: 30,
     fontWeight: '800',
     letterSpacing: 1.4,
     marginTop: 8,
@@ -94,7 +95,6 @@ const styles = StyleSheet.create({
     backgroundColor: palette.key,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
   },
   historyButtonText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.7 },
