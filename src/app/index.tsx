@@ -65,10 +65,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1C2333',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 18,
+    boxShadow: '0 10px 18px rgba(28, 35, 51, 0.05)',
   },
   logo: { width: 74, height: 74 },
   wordmark: {
