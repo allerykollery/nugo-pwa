@@ -65,16 +65,35 @@ export function mapVisitDocument(id: string, data: Record<string, unknown>): Vis
   };
 }
 
-export function subscribeVisits(onData: (visits: Visit[]) => void, onError: () => void): Unsubscribe {
+export function subscribeVisits(
+  onData: (visits: Visit[]) => void,
+  onError: () => void,
+  onAdded?: (visit: Visit) => void,
+): Unsubscribe {
+  const knownIds = new Set<string>();
+  let primed = false;
+
   return onSnapshot(
     query(collection(getFirebaseDb(), 'visits'), orderBy('createdAt', 'desc')),
     (snapshot) => {
-      onData(
-        snapshot.docs.flatMap((item) => {
-          const visit = mapVisitDocument(item.id, item.data() as Record<string, unknown>);
-          return visit ? [visit] : [];
-        }),
-      );
+      const visits = snapshot.docs.flatMap((item) => {
+        const visit = mapVisitDocument(item.id, item.data() as Record<string, unknown>);
+        return visit ? [visit] : [];
+      });
+      onData(visits);
+
+      if (!primed) {
+        snapshot.docs.forEach((item) => knownIds.add(item.id));
+        if (!snapshot.metadata.fromCache) primed = true;
+        return;
+      }
+
+      for (const change of snapshot.docChanges()) {
+        if (change.type !== 'added' || knownIds.has(change.doc.id)) continue;
+        knownIds.add(change.doc.id);
+        const visit = mapVisitDocument(change.doc.id, change.doc.data() as Record<string, unknown>);
+        if (visit) onAdded?.(visit);
+      }
     },
     () => onError(),
   );

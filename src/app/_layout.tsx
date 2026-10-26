@@ -2,6 +2,8 @@ import { Tabs } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { DeliveryPopup } from '@/components/DeliveryPopup';
+import { EventBanner } from '@/components/EventBanner';
 import { NugoTabBar } from '@/components/TabBar';
 import { VisitPopup } from '@/components/VisitPopup';
 import { palette } from '@/constants/design';
@@ -25,6 +27,8 @@ export default function RootLayout() {
         <Tabs.Screen name="visit/[id]" options={{ href: null }} />
       </Tabs>
       <VisitPopup />
+      <DeliveryPopup />
+      <EventBanner />
     </AppStateProvider>
   );
 }

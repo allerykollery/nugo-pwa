@@ -100,6 +100,18 @@ export function RecentVisit({ visit, onPress }: { visit: Visit; onPress: () => v
   );
 }
 
+export function HistoryDelivery({ startedAt, onPress }: { startedAt: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.historyCard, pressed && styles.pressed]}>
+      <Text style={styles.emoji}>📦</Text>
+      <View style={styles.recentBody}>
+        <Text style={styles.itemTitle}>택배</Text>
+        <Text style={styles.meta}>{formatClock(startedAt)}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 export function HistoryVisit({ visit, onPress }: { visit: Visit; onPress: () => void }) {
   const badge = historyBadge(visit);
 

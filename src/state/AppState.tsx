@@ -1,23 +1,40 @@
-import { createContext, type PropsWithChildren, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  type PropsWithChildren,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-import { visitorDevice } from '@/services/visitorDevice';
+import { isVisibleDeliveryEvent, subscribeDeliveryEvents } from '@/services/deliveryEvents';
 import {
   DEFAULT_RECIPIENT_NAME,
   subscribeSettings,
   updateHomeStatus,
   updateRecipientName,
 } from '@/services/settings';
+import { visitorDevice } from '@/services/visitorDevice';
 import { subscribeVisits } from '@/services/visits';
+import type { AppBanner, DeliveryEvent } from '@/types/delivery';
 import type { FamilyMember, User, Visit } from '@/types/domain';
+
+export type OpenedEntry = { collection: 'visits' | 'delivery_events'; id: string };
 
 interface AppStateValue {
   user: User;
   visits: Visit[];
+  deliveryEvents: DeliveryEvent[];
   familyMembers: FamilyMember[];
   settingsReady: boolean;
   visitsReady: boolean;
+  deliveryReady: boolean;
   settingsError: string | null;
   visitsError: string | null;
+  deliveryError: string | null;
+  banner: AppBanner | null;
   setIsHome: (isHome: boolean) => void;
   setName: (name: string) => Promise<void>;
   setPushToken: (token: string) => void;
@@ -25,8 +42,11 @@ interface AppStateValue {
   updateFamilyMember: (id: string, relationship: string) => void;
   removeFamilyMember: (id: string) => void;
   openedVisitId: string | null;
+  openedEntry: OpenedEntry | null;
   openVisit: (id: string) => void;
+  openDelivery: (id: string) => void;
   closeVisit: () => void;
+  dismissBanner: (id?: string) => void;
   simulateRegisteredMail: (isHome: boolean) => Promise<Visit>;
 }
 
@@ -42,14 +62,37 @@ const AppStateContext = createContext<AppStateValue | null>(null);
 export function AppStateProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User>(initialUser);
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [deliveryEvents, setDeliveryEvents] = useState<DeliveryEvent[]>([]);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
-  const [openedVisitId, setOpenedVisitId] = useState<string | null>(null);
+  const [openedEntry, setOpenedEntry] = useState<OpenedEntry | null>(null);
   const [settingsReady, setSettingsReady] = useState(false);
   const [visitsReady, setVisitsReady] = useState(false);
+  const [deliveryReady, setDeliveryReady] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [visitsError, setVisitsError] = useState<string | null>(null);
+  const [deliveryError, setDeliveryError] = useState<string | null>(null);
+  const [banner, setBanner] = useState<AppBanner | null>(null);
   const pendingHome = useRef<boolean | null>(null);
   const pendingName = useRef<string | null>(null);
+  const announcedIds = useRef(new Set<string>());
+  const bannerQueue = useRef<AppBanner[]>([]);
+
+  const showBanner = useCallback((next: AppBanner) => {
+    if (announcedIds.current.has(next.id)) return;
+    announcedIds.current.add(next.id);
+    setBanner((current) => {
+      if (!current) return next;
+      bannerQueue.current.push(next);
+      return current;
+    });
+  }, []);
+
+  const dismissBanner = useCallback((id?: string) => {
+    setBanner((current) => {
+      if (id && current && current.id !== id) return current;
+      return bannerQueue.current.shift() ?? null;
+    });
+  }, []);
 
   useEffect(() => {
     return subscribeSettings(
@@ -83,18 +126,55 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         setVisitsReady(true);
         setVisitsError('방문 기록을 불러오지 못했어요.');
       },
+      (visit) => {
+        if (visit.type !== 'registered_mail') return;
+        showBanner({
+          id: `visits:${visit.id}`,
+          kind: 'registered_mail',
+          title: '등기가 왔어요',
+          body: '확인이 필요해요. 눌러서 방문 내용을 확인하세요.',
+          target: { collection: 'visits', id: visit.id },
+        });
+      },
     );
-  }, []);
+  }, [showBanner]);
+
+  useEffect(() => {
+    return subscribeDeliveryEvents(
+      (events) => {
+        setDeliveryEvents(events.filter(isVisibleDeliveryEvent));
+        setDeliveryReady(true);
+        setDeliveryError(null);
+      },
+      () => {
+        setDeliveryReady(true);
+        setDeliveryError('배달 감지를 불러오지 못했어요.');
+      },
+      (event) => {
+        showBanner({
+          id: `delivery_events:${event.eventId}`,
+          kind: 'delivery',
+          title: '문 앞에 배달이 왔어요',
+          body: '눌러서 문 앞 사진을 확인하세요.',
+          target: { collection: 'delivery_events', id: event.eventId },
+        });
+      },
+    );
+  }, [showBanner]);
 
   const value = useMemo<AppStateValue>(
     () => ({
       user,
       visits,
+      deliveryEvents,
       familyMembers,
       settingsReady,
       visitsReady,
+      deliveryReady,
       settingsError,
       visitsError,
+      deliveryError,
+      banner,
       setIsHome: (isHome) => {
         let previous = !isHome;
         pendingHome.current = isHome;
@@ -139,16 +219,33 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       removeFamilyMember: (id) => {
         setFamilyMembers((current) => current.filter((member) => member.id !== id));
       },
-      openedVisitId,
-      openVisit: setOpenedVisitId,
-      closeVisit: () => setOpenedVisitId(null),
+      openedVisitId: openedEntry?.collection === 'visits' ? openedEntry.id : null,
+      openedEntry,
+      openVisit: (id) => setOpenedEntry({ collection: 'visits', id }),
+      openDelivery: (id) => setOpenedEntry({ collection: 'delivery_events', id }),
+      closeVisit: () => setOpenedEntry(null),
+      dismissBanner,
       simulateRegisteredMail: async (isHome) => {
         const visit = await visitorDevice.simulateRegisteredMail(isHome);
         setVisits((current) => [visit, ...current]);
         return visit;
       },
     }),
-    [familyMembers, openedVisitId, settingsError, settingsReady, user, visits, visitsError, visitsReady],
+    [
+      banner,
+      deliveryError,
+      deliveryEvents,
+      deliveryReady,
+      dismissBanner,
+      familyMembers,
+      openedEntry,
+      settingsError,
+      settingsReady,
+      user,
+      visits,
+      visitsError,
+      visitsReady,
+    ],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

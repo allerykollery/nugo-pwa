@@ -1,21 +1,32 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { HistoryVisit, Screen } from '@/components/ui';
+import { HistoryDelivery, HistoryVisit, Screen } from '@/components/ui';
 import { emojiFont, fontFamily, palette } from '@/constants/design';
-import { groupVisits } from '@/lib/visits';
+import { groupHistoryItems, mergeHistoryItems } from '@/lib/history';
 import { useAppState } from '@/state/AppState';
 
 export default function VisitsScreen() {
-  const { visits, openVisit, visitsReady, visitsError } = useAppState();
-  const groups = groupVisits(visits);
-  const emptyTitle = !visitsReady
+  const {
+    visits,
+    deliveryEvents,
+    openVisit,
+    openDelivery,
+    visitsReady,
+    deliveryReady,
+    visitsError,
+    deliveryError,
+  } = useAppState();
+  const groups = groupHistoryItems(mergeHistoryItems(visits, deliveryEvents));
+  const ready = visitsReady && deliveryReady;
+  const error = visitsError || deliveryError;
+  const emptyTitle = !ready
     ? '방문 기록을 불러오는 중이에요'
-    : visitsError
-      ? visitsError
+    : error
+      ? error
       : '아직 방문 기록이 없어요';
-  const emptyText = !visitsReady
+  const emptyText = !ready
     ? '잠시만 기다려 주세요.'
-    : visitsError
+    : error
       ? '연결 상태를 확인한 뒤 다시 열어주세요.'
       : '현관에서 누군가가 감지되면 이곳에 정리됩니다.';
 
@@ -35,11 +46,19 @@ export default function VisitsScreen() {
         <View key={group.label} style={styles.group}>
           <View style={styles.groupHeader}>
             <Text style={styles.groupTitle}>{group.label}</Text>
-            <Text style={styles.groupCount}>{group.visits.length}건</Text>
+            <Text style={styles.groupCount}>{group.items.length}건</Text>
           </View>
-          {group.visits.map((visit) => (
-            <HistoryVisit key={visit.id} onPress={() => openVisit(visit.id)} visit={visit} />
-          ))}
+          {group.items.map((item) =>
+            item.kind === 'delivery' ? (
+              <HistoryDelivery
+                key={item.key}
+                onPress={() => openDelivery(item.delivery.eventId)}
+                startedAt={item.delivery.startedAt}
+              />
+            ) : (
+              <HistoryVisit key={item.key} onPress={() => openVisit(item.visit.id)} visit={item.visit} />
+            ),
+          )}
         </View>
       ))}
 

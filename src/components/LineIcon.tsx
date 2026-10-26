@@ -1,6 +1,6 @@
 import Svg, { Circle, Path } from 'react-native-svg';
 
-type IconName = 'home' | 'visits' | 'settings' | 'close';
+type IconName = 'home' | 'visits' | 'settings' | 'close' | 'download';
 
 export function LineIcon({
   name,
@@ -38,6 +38,13 @@ export function LineIcon({
         </>
       ) : null}
       {name === 'close' ? <Path {...stroke} d="M6 6l12 12M18 6 6 18" /> : null}
+      {name === 'download' ? (
+        <>
+          <Path {...stroke} d="M12 4v11" />
+          <Path {...stroke} d="M8 11l4 4 4-4" />
+          <Path {...stroke} d="M5 19h14" />
+        </>
+      ) : null}
     </Svg>
   );
 }

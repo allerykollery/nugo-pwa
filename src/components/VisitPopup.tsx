@@ -7,9 +7,10 @@ import { formatVisitTime, historyBadge, mediaLabel, presenceCopy, visitEmoji, vi
 import { useAppState } from '@/state/AppState';
 
 export function VisitPopup() {
-  const { visits, openedVisitId, closeVisit } = useAppState();
+  const { visits, openedEntry, closeVisit } = useAppState();
   const { height } = useWindowDimensions();
-  const visit = visits.find((item) => item.id === openedVisitId);
+  const visit =
+    openedEntry?.collection === 'visits' ? visits.find((item) => item.id === openedEntry.id) : undefined;
   if (!visit) return null;
 
   const badge = historyBadge(visit);
