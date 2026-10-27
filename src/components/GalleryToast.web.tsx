@@ -16,7 +16,16 @@ export function GalleryToast() {
         justifyContent: 'center',
         zIndex: 99999,
         pointerEvents: 'none',
+        animation: 'nugo-toast-fade 1.8s ease forwards',
       }}>
+      <style>{`
+        @keyframes nugo-toast-fade {
+          0% { opacity: 0; transform: translateY(8px); }
+          12% { opacity: 1; transform: translateY(0); }
+          70% { opacity: 1; }
+          100% { opacity: 0; }
+        }
+      `}</style>
       <div
         style={{
           background: palette.key,
