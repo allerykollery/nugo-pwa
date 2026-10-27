@@ -1,17 +1,29 @@
+import { useEffect, useRef } from 'react';
+
 import { LineIcon } from '@/components/LineIcon';
 import { palette } from '@/constants/design';
 
 export function DownloadButton({ onPress }: { onPress: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const onClick = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      window.dispatchEvent(new Event('nugo-show-gallery-toast'));
+      onPress();
+    };
+    node.addEventListener('click', onClick);
+    return () => node.removeEventListener('click', onClick);
+  }, [onPress]);
+
   return (
     <button
       aria-label="다운로드"
       id="nugo-download-photo"
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        window.dispatchEvent(new Event('nugo-show-gallery-toast'));
-        onPress();
-      }}
+      ref={ref}
       style={{
         position: 'absolute',
         top: 12,

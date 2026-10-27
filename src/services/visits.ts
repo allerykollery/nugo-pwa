@@ -71,7 +71,7 @@ export function subscribeVisits(
   onAdded?: (visit: Visit) => void,
 ): Unsubscribe {
   const knownIds = new Set<string>();
-  let primed = false;
+  const startedAt = Date.now();
 
   return onSnapshot(
     query(collection(getFirebaseDb(), 'visits'), orderBy('createdAt', 'desc')),
@@ -82,15 +82,11 @@ export function subscribeVisits(
       });
       onData(visits);
 
-      if (!primed) {
-        snapshot.docs.forEach((item) => knownIds.add(item.id));
-        if (!snapshot.metadata.fromCache) primed = true;
-        return;
-      }
-
+      const withinGrace = Date.now() - startedAt < 2500;
       for (const change of snapshot.docChanges()) {
         if (change.type !== 'added' || knownIds.has(change.doc.id)) continue;
         knownIds.add(change.doc.id);
+        if (withinGrace) continue;
         const visit = mapVisitDocument(change.doc.id, change.doc.data() as Record<string, unknown>);
         if (visit) onAdded?.(visit);
       }

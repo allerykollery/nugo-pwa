@@ -63,7 +63,7 @@ export function subscribeDeliveryEvents(
   onAdded?: (event: DeliveryEvent) => void,
 ): Unsubscribe {
   const knownIds = new Set<string>();
-  let primed = false;
+  const startedAt = Date.now();
 
   return onSnapshot(
     collection(getFirebaseDb(), 'delivery_events'),
@@ -74,16 +74,12 @@ export function subscribeDeliveryEvents(
       });
       onData(events);
 
-      if (!primed) {
-        snapshot.docs.forEach((item) => knownIds.add(item.id));
-        if (snapshot.docs.length > 0 || !snapshot.metadata.fromCache) primed = true;
-        return;
-      }
-
-      for (const item of snapshot.docs) {
-        if (knownIds.has(item.id)) continue;
-        knownIds.add(item.id);
-        const event = mapDeliveryEvent(item.id, item.data() as Record<string, unknown>);
+      const withinGrace = Date.now() - startedAt < 2500;
+      for (const change of snapshot.docChanges()) {
+        if (change.type !== 'added' || knownIds.has(change.doc.id)) continue;
+        knownIds.add(change.doc.id);
+        if (withinGrace) continue;
+        const event = mapDeliveryEvent(change.doc.id, change.doc.data() as Record<string, unknown>);
         if (event && isVisibleDeliveryEvent(event)) onAdded?.(event);
       }
     },
