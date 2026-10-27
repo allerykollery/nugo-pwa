@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+// @ts-expect-error Expo web bundles react-dom without a separate types package.
+import { createPortal } from 'react-dom';
+import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { DownloadButton } from '@/components/DownloadButton';
 import { LineIcon } from '@/components/LineIcon';
@@ -9,16 +11,65 @@ import { getGsDownloadUrl } from '@/services/deliveryEvents';
 import { useAppState } from '@/state/AppState';
 
 export function DeliveryPopup() {
-  const { deliveryEvents, openedEntry, closeVisit, flashGalleryToast } = useAppState();
+  const { deliveryEvents, openedEntry, closeVisit } = useAppState();
   const { height } = useWindowDimensions();
+  const [toastVisible, setToastVisible] = useState(false);
   const event =
     openedEntry?.collection === 'delivery_events'
       ? deliveryEvents.find((item) => item.eventId === openedEntry.id)
       : null;
 
-  if (!event) return null;
+  const showToast = () => {
+    setToastVisible(true);
+    setTimeout(() => setToastVisible(false), 1800);
+  };
+
+  const toast =
+    toastVisible && Platform.OS === 'web' && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            id="nugo-gallery-toast"
+            style={{
+              position: 'fixed',
+              left: 0,
+              right: 0,
+              bottom: 96,
+              display: 'flex',
+              justifyContent: 'center',
+              zIndex: 2147483647,
+              pointerEvents: 'none',
+              animation: 'nugo-toast-fade 1.8s ease forwards',
+            }}>
+            <style>{`
+              @keyframes nugo-toast-fade {
+                0% { opacity: 0; transform: translateY(8px); }
+                12% { opacity: 1; transform: translateY(0); }
+                70% { opacity: 1; }
+                100% { opacity: 0; }
+              }
+            `}</style>
+            <div
+              style={{
+                background: '#27365F',
+                color: '#FFFFFF',
+                fontFamily: 'Paperlogy, sans-serif',
+                fontSize: 12,
+                fontWeight: 600,
+                borderRadius: 999,
+                padding: '10px 16px',
+                boxShadow: '0 8px 18px rgba(28, 35, 51, 0.16)',
+              }}>
+              갤러리에 저장되었습니다
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
+  if (!event) return toast;
 
   return (
+    <>
     <Modal animationType="fade" onRequestClose={closeVisit} transparent visible>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
@@ -41,7 +92,7 @@ export function DeliveryPopup() {
               key={`${event.eventId}:${event.afterPhotoGsUrl}:${event.uploadedToStorage}`}
               afterPhotoGsUrl={event.afterPhotoGsUrl}
               eventId={event.eventId}
-              onDownloadPress={flashGalleryToast}
+              onDownloadPress={showToast}
               uploadedToStorage={event.uploadedToStorage}
             />
             <Text style={styles.notice}>문 앞에 새로운 물체 후보가 감지됐어요.</Text>
@@ -49,6 +100,8 @@ export function DeliveryPopup() {
         </View>
       </View>
     </Modal>
+    {toast}
+    </>
   );
 }
 
