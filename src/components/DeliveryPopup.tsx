@@ -19,10 +19,15 @@ export function DeliveryPopup() {
       ? deliveryEvents.find((item) => item.eventId === openedEntry.id)
       : null;
 
-  const showToast = () => {
-    setToastVisible(true);
-    setTimeout(() => setToastVisible(false), 1800);
-  };
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const show = () => {
+      setToastVisible(true);
+      setTimeout(() => setToastVisible(false), 1800);
+    };
+    window.addEventListener('nugo-show-gallery-toast', show);
+    return () => window.removeEventListener('nugo-show-gallery-toast', show);
+  }, []);
 
   const toast =
     toastVisible && Platform.OS === 'web' && typeof document !== 'undefined'
@@ -92,7 +97,9 @@ export function DeliveryPopup() {
               key={`${event.eventId}:${event.afterPhotoGsUrl}:${event.uploadedToStorage}`}
               afterPhotoGsUrl={event.afterPhotoGsUrl}
               eventId={event.eventId}
-              onDownloadPress={showToast}
+              onDownloadPress={() => {
+                if (typeof window !== 'undefined') window.dispatchEvent(new Event('nugo-show-gallery-toast'));
+              }}
               uploadedToStorage={event.uploadedToStorage}
             />
             <Text style={styles.notice}>문 앞에 새로운 물체 후보가 감지됐어요.</Text>
