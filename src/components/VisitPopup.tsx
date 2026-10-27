@@ -4,6 +4,7 @@ import { LineIcon } from '@/components/LineIcon';
 import { StoragePhoto } from '@/components/StoragePhoto';
 import { StatusBadge } from '@/components/ui';
 import { emojiFont, fontFamily, palette } from '@/constants/design';
+import { displayNugoReply, displayVisitorSpeech, quotedDisplay } from '@/lib/visitCopy';
 import { formatVisitTime, historyBadge, presenceCopy, visitEmoji, visitTitles } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
@@ -15,7 +16,6 @@ export function VisitPopup() {
   if (!visit) return null;
 
   const badge = historyBadge(visit);
-  const aiCopy = visit.aiResponse === 'AI 응답 기록 없음' ? visit.aiResponse : `“${visit.aiResponse}”`;
 
   return (
     <Modal animationType="fade" onRequestClose={closeVisit} transparent visible>
@@ -52,8 +52,8 @@ export function VisitPopup() {
               ) : null}
             </View>
 
-            <Field label="방문자가 말한 내용" value={`“${visit.visitorTranscript}”`} />
-            <Field label="누고가 대응한 내용" value={aiCopy} />
+            <Field label="방문자가 말한 내용" value={quotedDisplay(displayVisitorSpeech(visit))} />
+            <Field label="누고가 대응한 내용" value={quotedDisplay(displayNugoReply(visit))} />
           </ScrollView>
         </View>
       </View>

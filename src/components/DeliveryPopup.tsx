@@ -7,11 +7,12 @@ import { formatVisitTime } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
 export function DeliveryPopup() {
-  const { deliveryEvents, openedEntry, closeVisit } = useAppState();
+  const { deliveryEvents, demoDelivery, openedEntry, closeVisit } = useAppState();
   const { height } = useWindowDimensions();
   const event =
     openedEntry?.collection === 'delivery_events'
-      ? deliveryEvents.find((item) => item.eventId === openedEntry.id)
+      ? (deliveryEvents.find((item) => item.eventId === openedEntry.id) ??
+        (demoDelivery?.eventId === openedEntry.id ? demoDelivery : null))
       : null;
 
   if (!event) return null;
@@ -42,11 +43,21 @@ export function DeliveryPopup() {
               source={event.afterPhotoGsUrl}
               waitingForUpload={!event.afterPhotoGsUrl}
             />
-            <Text style={styles.notice}>문 앞에 새로운 물체 후보가 감지됐어요.</Text>
+            <Field label="방문자가 말한 내용" value="“방문 대화 기록이 없어요.”" />
+            <Field label="누고가 대응한 내용" value="“문 앞에 새로운 물체 후보가 감지됐어요.”" />
           </ScrollView>
         </View>
       </View>
     </Modal>
+  );
+}
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text style={styles.fieldValue}>{value}</Text>
+    </View>
   );
 }
 
@@ -71,5 +82,7 @@ const styles = StyleSheet.create({
   title: { color: palette.ink, fontFamily, fontSize: 22, fontWeight: '800' },
   time: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500' },
   body: { paddingHorizontal: 18, paddingBottom: 22, gap: 14 },
-  notice: { color: palette.ink, fontFamily, fontSize: 15, fontWeight: '500', lineHeight: 23 },
+  field: { gap: 5, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.line },
+  fieldLabel: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
+  fieldValue: { color: palette.ink, fontFamily, fontSize: 15, fontWeight: '500', lineHeight: 23 },
 });

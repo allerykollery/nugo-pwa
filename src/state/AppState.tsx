@@ -35,6 +35,7 @@ interface AppStateValue {
   visitsError: string | null;
   deliveryError: string | null;
   banner: AppBanner | null;
+  demoDelivery: DeliveryEvent | null;
   galleryToastVisible: boolean;
   flashGalleryToast: () => void;
   setIsHome: (isHome: boolean) => void;
@@ -51,6 +52,38 @@ interface AppStateValue {
   dismissBanner: (id?: string) => void;
   previewDeliveryBanner: () => void;
   simulateRegisteredMail: (isHome: boolean) => Promise<Visit>;
+}
+
+const DEMO_BANNER_ID = 'demo:delivery';
+const DEMO_SESSION_KEY = 'nugo-demo-delivery-banner';
+let demoBannerTimer: ReturnType<typeof setTimeout> | null = null;
+
+const LOCAL_DEMO_DELIVERY: DeliveryEvent = {
+  eventId: 'demo-local-delivery',
+  startedAt: new Date().toISOString(),
+  endedAt: null,
+  afterPhotoLocalPath: null,
+  afterPhotoGsUrl: null,
+  newObjectCandidate: true,
+  status: 'possible_new_object',
+  uploadedToStorage: false,
+  uploadCompletedAt: null,
+};
+
+function isDemoQueryEnabled() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('demo') === '1') return true;
+    const hash = url.hash;
+    if (hash.includes('demo=')) {
+      const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : hash.replace(/^#/, '');
+      return new URLSearchParams(query).get('demo') === '1';
+    }
+  } catch {
+    return window.location.href.includes('demo=1');
+  }
+  return false;
 }
 
 const initialUser: User = {
@@ -75,12 +108,14 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [visitsError, setVisitsError] = useState<string | null>(null);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [banner, setBanner] = useState<AppBanner | null>(null);
+  const [demoDelivery, setDemoDelivery] = useState<DeliveryEvent | null>(null);
   const [galleryToastVisible, setGalleryToastVisible] = useState(false);
   const pendingHome = useRef<boolean | null>(null);
   const galleryToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingName = useRef<string | null>(null);
   const announcedIds = useRef(new Set<string>());
   const bannerQueue = useRef<AppBanner[]>([]);
+  const deliveryEventsRef = useRef<DeliveryEvent[]>([]);
 
   const showBanner = useCallback((next: AppBanner) => {
     if (announcedIds.current.has(next.id)) return;
@@ -115,6 +150,10 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       window.removeEventListener('nugo-show-gallery-toast', onToast);
     };
   }, [flashGalleryToast]);
+
+  useEffect(() => {
+    deliveryEventsRef.current = deliveryEvents;
+  }, [deliveryEvents]);
 
   useEffect(() => {
     return subscribeSettings(
@@ -164,7 +203,9 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     return subscribeDeliveryEvents(
       (events) => {
-        setDeliveryEvents(events.filter(isVisibleDeliveryEvent));
+        const visible = events.filter(isVisibleDeliveryEvent);
+        deliveryEventsRef.current = visible;
+        setDeliveryEvents(visible);
         setDeliveryReady(true);
         setDeliveryError(null);
       },
@@ -184,6 +225,31 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     );
   }, [showBanner]);
 
+  useEffect(() => {
+    if (!settingsReady || !visitsReady || !deliveryReady) return;
+    if (!isDemoQueryEnabled()) return;
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DEMO_SESSION_KEY) === '1') return;
+    if (demoBannerTimer) return;
+    sessionStorage.setItem(DEMO_SESSION_KEY, '1');
+    const delay = 20_000 + Math.floor(Math.random() * 20_001);
+    demoBannerTimer = setTimeout(() => {
+      const alreadyAnnounced = [...announcedIds.current].some(
+        (id) => id.startsWith('delivery_events:') || id === DEMO_BANNER_ID,
+      );
+      if (alreadyAnnounced) return;
+      const latest = [...deliveryEventsRef.current].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+      const target = latest ?? LOCAL_DEMO_DELIVERY;
+      if (!latest) setDemoDelivery(LOCAL_DEMO_DELIVERY);
+      showBanner({
+        id: DEMO_BANNER_ID,
+        kind: 'delivery',
+        title: '택배가 감지됐어요!',
+        body: '눌러서 문 앞 사진을 확인하세요.',
+        target: { collection: 'delivery_events', id: target.eventId },
+      });
+    }, delay);
+  }, [deliveryReady, settingsReady, showBanner, visitsReady]);
+
   const value = useMemo<AppStateValue>(
     () => ({
       user,
@@ -197,6 +263,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       visitsError,
       deliveryError,
       banner,
+      demoDelivery,
       galleryToastVisible,
       flashGalleryToast,
       setIsHome: (isHome) => {
@@ -271,6 +338,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     }),
     [
       banner,
+      demoDelivery,
       flashGalleryToast,
       galleryToastVisible,
       deliveryError,

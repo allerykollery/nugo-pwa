@@ -6,6 +6,7 @@ import { LineIcon } from '@/components/LineIcon';
 import { MediaViewer } from '@/components/MediaViewer';
 import { Screen, StatusBadge } from '@/components/ui';
 import { fontFamily, palette } from '@/constants/design';
+import { displayNugoReply, displayVisitorSpeech, quotedDisplay } from '@/lib/visitCopy';
 import { formatVisitTime, historyBadge, mediaLabel, visitEmoji, visitTitles } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
@@ -53,11 +54,8 @@ export default function VisitDetailScreen() {
 
       <View style={styles.panel}>
         <StatusBadge label={badge.label} tone={badge.tone} />
-        <DetailField label="방문자가 말한 내용" value={`“${visit.visitorTranscript}”`} />
-        <DetailField
-          label="누고가 대응한 내용"
-          value={visit.aiResponse === 'AI 응답 기록 없음' ? visit.aiResponse : `“${visit.aiResponse}”`}
-        />
+        <DetailField label="방문자가 말한 내용" value={quotedDisplay(displayVisitorSpeech(visit))} />
+        <DetailField label="누고가 대응한 내용" value={quotedDisplay(displayNugoReply(visit))} />
       </View>
       <MediaViewer onClose={() => setMediaOpen(false)} visit={mediaOpen ? visit : null} />
     </Screen>
