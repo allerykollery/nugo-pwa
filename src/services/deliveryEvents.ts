@@ -76,14 +76,14 @@ export function subscribeDeliveryEvents(
 
       if (!primed) {
         snapshot.docs.forEach((item) => knownIds.add(item.id));
-        if (!snapshot.metadata.fromCache) primed = true;
+        if (snapshot.docs.length > 0 || !snapshot.metadata.fromCache) primed = true;
         return;
       }
 
-      for (const change of snapshot.docChanges()) {
-        if (change.type !== 'added' || knownIds.has(change.doc.id)) continue;
-        knownIds.add(change.doc.id);
-        const event = mapDeliveryEvent(change.doc.id, change.doc.data() as Record<string, unknown>);
+      for (const item of snapshot.docs) {
+        if (knownIds.has(item.id)) continue;
+        knownIds.add(item.id);
+        const event = mapDeliveryEvent(item.id, item.data() as Record<string, unknown>);
         if (event && isVisibleDeliveryEvent(event)) onAdded?.(event);
       }
     },
