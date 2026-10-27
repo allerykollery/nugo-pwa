@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { createElement, useCallback, useEffect, useState } from 'react';
 import {
   Animated,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,9 +27,8 @@ export function DeliveryPopup() {
     openedEntry?.collection === 'delivery_events'
       ? deliveryEvents.find((item) => item.eventId === openedEntry.id)
       : null;
-  if (!event) return null;
 
-  const showToast = () => {
+  const showToast = useCallback(() => {
     setToastVisible(true);
     toast.stopAnimation();
     toast.setValue(1);
@@ -38,7 +38,9 @@ export function DeliveryPopup() {
     ]).start(({ finished }) => {
       if (finished) setToastVisible(false);
     });
-  };
+  }, [toast]);
+
+  if (!event) return null;
 
   return (
     <Modal animationType="fade" onRequestClose={closeVisit} transparent visible>
@@ -56,6 +58,7 @@ export function DeliveryPopup() {
 
           <ScrollView
             contentContainerStyle={styles.body}
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             style={{ maxHeight: Math.min(height * 0.68, 560) }}>
             <AfterPhoto
@@ -117,26 +120,68 @@ function AfterPhoto({
   const photoState = waiting || (!photoUrl && !failed) ? 'uploading' : failed || !photoUrl ? 'error' : 'ready';
 
   return (
-    <View style={styles.photoWrap}>
-      {photoState === 'ready' && photoUrl ? (
-        <Image accessibilityLabel="문 앞 사진" resizeMode="cover" source={{ uri: photoUrl }} style={styles.photo} />
-      ) : (
-        <View style={styles.photoFallback}>
-          <Text style={styles.photoEmoji}>📦</Text>
-          <Text style={styles.photoStatus}>
-            {photoState === 'error' ? '사진을 불러올 수 없어요' : '사진 업로드 중'}
-          </Text>
-        </View>
-      )}
-      <Pressable
-        accessibilityLabel="다운로드"
-        accessibilityRole="button"
-        hitSlop={8}
-        onPress={onDownloadPress}
-        style={({ pressed }) => [styles.download, pressed && styles.pressed]}>
-        <LineIcon color={palette.key} name="download" size={18} />
-      </Pressable>
+    <View style={styles.photoFrame}>
+      <View style={styles.photoWrap}>
+        {photoState === 'ready' && photoUrl ? (
+          <Image accessibilityLabel="문 앞 사진" resizeMode="cover" source={{ uri: photoUrl }} style={styles.photo} />
+        ) : (
+          <View style={styles.photoFallback}>
+            <Text style={styles.photoEmoji}>📦</Text>
+            <Text style={styles.photoStatus}>
+              {photoState === 'error' ? '사진을 불러올 수 없어요' : '사진 업로드 중'}
+            </Text>
+          </View>
+        )}
+      </View>
+      <DownloadButton onPress={onDownloadPress} />
     </View>
+  );
+}
+
+function DownloadButton({ onPress }: { onPress: () => void }) {
+  const icon = <LineIcon color={palette.key} name="download" size={18} />;
+  if (Platform.OS === 'web') {
+    return createElement(
+      'button',
+      {
+        'aria-label': '다운로드',
+        onClick: (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onPress();
+        },
+        style: {
+          position: 'absolute',
+          top: 12,
+          right: 12,
+          width: 40,
+          height: 40,
+          borderRadius: 14,
+          border: 'none',
+          background: palette.surface,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: 'pointer',
+          boxShadow: '0 6px 14px rgba(28, 35, 51, 0.12)',
+          zIndex: 4,
+          padding: 0,
+        },
+        type: 'button',
+      },
+      icon,
+    );
+  }
+
+  return (
+    <Pressable
+      accessibilityLabel="다운로드"
+      accessibilityRole="button"
+      hitSlop={8}
+      onPress={onPress}
+      style={({ pressed }) => [styles.download, pressed && styles.pressed]}>
+      {icon}
+    </Pressable>
   );
 }
 
@@ -162,6 +207,7 @@ const styles = StyleSheet.create({
   time: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500' },
   body: { paddingHorizontal: 18, paddingBottom: 22, gap: 14 },
   notice: { color: palette.ink, fontFamily, fontSize: 15, fontWeight: '500', lineHeight: 23 },
+  photoFrame: { position: 'relative' },
   photoWrap: {
     borderRadius: 22,
     overflow: 'hidden',
