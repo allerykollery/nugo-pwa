@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { LineIcon } from '@/components/LineIcon';
 import { palette } from '@/constants/design';
 
-export function DownloadButton({ onPress }: { onPress: () => void }) {
+export function DownloadButton(_props: { onPress: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -12,12 +12,11 @@ export function DownloadButton({ onPress }: { onPress: () => void }) {
     const onClick = (event: MouseEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      window.dispatchEvent(new Event('nugo-show-gallery-toast'));
-      onPress();
+      window.dispatchEvent(new Event('nugo-gallery-toast'));
     };
     node.addEventListener('click', onClick);
     return () => node.removeEventListener('click', onClick);
-  }, [onPress]);
+  }, []);
 
   return (
     <button

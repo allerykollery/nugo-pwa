@@ -23,8 +23,16 @@ const RELATION_OPTIONS = [
 ] as const;
 
 export default function SettingsScreen() {
-  const { user, setName, familyMembers, addFamilyMember, updateFamilyMember, removeFamilyMember, settingsError } =
-    useAppState();
+  const {
+    user,
+    setName,
+    familyMembers,
+    addFamilyMember,
+    updateFamilyMember,
+    removeFamilyMember,
+    settingsError,
+    previewDeliveryBanner,
+  } = useAppState();
   const [draftName, setDraftName] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -89,6 +97,17 @@ export default function SettingsScreen() {
         </Text>
         {saved ? <Text style={styles.saved}>저장되었습니다.</Text> : null}
         {saveError || settingsError ? <Text style={styles.saveError}>{saveError ? '이름을 저장하지 못했어요.' : settingsError}</Text> : null}
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.label}>방문 알림</Text>
+        <Text style={styles.helper}>택배 감지 알림이 화면에 어떻게 나타나는지 미리 볼 수 있어요. Firebase에는 기록되지 않아요.</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={previewDeliveryBanner}
+          style={({ pressed }) => [styles.previewButton, pressed && styles.pressed]}>
+          <Text style={styles.previewText}>알림 미리보기</Text>
+        </Pressable>
       </Card>
 
       <Card style={styles.card}>
@@ -268,6 +287,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   saveText: { color: palette.key, fontFamily, fontSize: 14, fontWeight: '700' },
+  previewButton: {
+    minHeight: 48,
+    borderRadius: 14,
+    backgroundColor: palette.keySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewText: { color: palette.key, fontFamily, fontSize: 14, fontWeight: '700' },
   helper: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18 },
   helperTight: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18, marginTop: 3 },
   saved: { color: palette.success, fontFamily, fontSize: 12, fontWeight: '600' },

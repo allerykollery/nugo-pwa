@@ -54,8 +54,10 @@ export default function VisitDetailScreen() {
       <View style={styles.panel}>
         <StatusBadge label={badge.label} tone={badge.tone} />
         <DetailField label="방문자가 말한 내용" value={`“${visit.visitorTranscript}”`} />
-        <DetailField label="AI가 방문자에게 한 말" value={`“${visit.aiResponse}”`} />
-        <DetailField label="처리 결과" value={visit.summary} />
+        <DetailField
+          label="누고가 대응한 내용"
+          value={visit.aiResponse === 'AI 응답 기록 없음' ? visit.aiResponse : `“${visit.aiResponse}”`}
+        />
       </View>
       <MediaViewer onClose={() => setMediaOpen(false)} visit={mediaOpen ? visit : null} />
     </Screen>

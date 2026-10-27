@@ -1,9 +1,10 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { LineIcon } from '@/components/LineIcon';
+import { StoragePhoto } from '@/components/StoragePhoto';
 import { StatusBadge } from '@/components/ui';
 import { emojiFont, fontFamily, palette } from '@/constants/design';
-import { formatVisitTime, historyBadge, mediaLabel, presenceCopy, visitEmoji, visitTitles } from '@/lib/visits';
+import { formatVisitTime, historyBadge, presenceCopy, visitEmoji, visitTitles } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
 export function VisitPopup() {
@@ -14,7 +15,7 @@ export function VisitPopup() {
   if (!visit) return null;
 
   const badge = historyBadge(visit);
-  const isVideo = visit.media.type === 'video';
+  const aiCopy = visit.aiResponse === 'AI 응답 기록 없음' ? visit.aiResponse : `“${visit.aiResponse}”`;
 
   return (
     <Modal animationType="fade" onRequestClose={closeVisit} transparent visible>
@@ -34,11 +35,12 @@ export function VisitPopup() {
             contentContainerStyle={styles.body}
             showsVerticalScrollIndicator={false}
             style={{ maxHeight: Math.min(height * 0.68, 560) }}>
-            <View style={styles.media}>
-              <Text style={styles.mediaEmoji}>{isVideo ? '🎬' : visitEmoji[visit.type]}</Text>
-              <Text style={styles.mediaTitle}>{isVideo ? '현관 영상' : '현관 사진'}</Text>
-              <Text style={styles.mediaMeta}>{mediaLabel(visit)}</Text>
-            </View>
+            <StoragePhoto
+              accessibilityLabel={visit.media.type === 'video' ? '현관 영상' : '현관 사진'}
+              fallbackEmoji={visit.media.type === 'video' ? '🎬' : visitEmoji[visit.type]}
+              key={`${visit.id}:${visit.media.uri ?? 'none'}`}
+              source={visit.media.uri}
+            />
 
             <View style={styles.facts}>
               <StatusBadge label={badge.label} tone={badge.tone} />
@@ -51,8 +53,7 @@ export function VisitPopup() {
             </View>
 
             <Field label="방문자가 말한 내용" value={`“${visit.visitorTranscript}”`} />
-            <Field label="AI가 방문자에게 한 말" value={`“${visit.aiResponse}”`} />
-            <Field label="처리 결과" value={visit.summary} />
+            <Field label="누고가 대응한 내용" value={aiCopy} />
           </ScrollView>
         </View>
       </View>
@@ -90,17 +91,6 @@ const styles = StyleSheet.create({
   title: { color: palette.ink, fontFamily, fontSize: 22, fontWeight: '800' },
   time: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500' },
   body: { paddingHorizontal: 18, paddingBottom: 22, gap: 14 },
-  media: {
-    borderRadius: 22,
-    backgroundColor: palette.soft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 28,
-    gap: 4,
-  },
-  mediaEmoji: { fontFamily: emojiFont, fontSize: 36, backgroundColor: 'transparent' },
-  mediaTitle: { color: palette.ink, fontFamily, fontSize: 15, fontWeight: '700' },
-  mediaMeta: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500' },
   facts: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   presence: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   presenceEmoji: { fontFamily: emojiFont, fontSize: 14, backgroundColor: 'transparent' },

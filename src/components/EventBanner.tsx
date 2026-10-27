@@ -11,7 +11,8 @@ export function EventBanner() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    const frame = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -26,8 +27,11 @@ export function EventBanner() {
     <Pressable
       accessibilityRole="button"
       onPress={() => {
-        if (banner.target.collection === 'delivery_events') openDelivery(banner.target.id);
-        else openVisit(banner.target.id);
+        const isPreview = banner.id.startsWith('preview:') || banner.target.id === '__preview__';
+        if (!isPreview) {
+          if (banner.target.collection === 'delivery_events') openDelivery(banner.target.id);
+          else openVisit(banner.target.id);
+        }
         dismissBanner(banner.id);
       }}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>

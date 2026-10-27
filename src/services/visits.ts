@@ -35,6 +35,10 @@ export function mapVisitDocument(id: string, data: Record<string, unknown>): Vis
   const type: VisitType = visitTypes.has(rawType as VisitType) ? (rawType as VisitType) : 'unknown';
   const purposeText = typeof data.purposeText === 'string' ? data.purposeText : '';
   const result = typeof data.result === 'string' ? data.result : '';
+  const aiResponse =
+    typeof data.aiResponse === 'string' && data.aiResponse.trim().length > 0
+      ? data.aiResponse
+      : 'AI 응답 기록 없음';
   const mediaUrl = typeof data.mediaUrl === 'string' && data.mediaUrl.length > 0 ? data.mediaUrl : null;
   const mediaType = data.mediaType === 'video' ? 'video' : 'photo';
 
@@ -49,7 +53,7 @@ export function mapVisitDocument(id: string, data: Record<string, unknown>): Vis
     visitorTranscript: purposeText,
     recipientName: null,
     recipientMatched: data.recipientMatched === true,
-    aiResponse: result,
+    aiResponse,
     summary: result,
     requiresAction: data.status !== 'ai_completed',
     createdAt,

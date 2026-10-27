@@ -49,6 +49,7 @@ interface AppStateValue {
   openDelivery: (id: string) => void;
   closeVisit: () => void;
   dismissBanner: (id?: string) => void;
+  previewDeliveryBanner: () => void;
   simulateRegisteredMail: (isHome: boolean) => Promise<Visit>;
 }
 
@@ -108,7 +109,11 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     if (typeof window === 'undefined') return;
     const onToast = () => flashGalleryToast();
     window.addEventListener('nugo-gallery-toast', onToast);
-    return () => window.removeEventListener('nugo-gallery-toast', onToast);
+    window.addEventListener('nugo-show-gallery-toast', onToast);
+    return () => {
+      window.removeEventListener('nugo-gallery-toast', onToast);
+      window.removeEventListener('nugo-show-gallery-toast', onToast);
+    };
   }, [flashGalleryToast]);
 
   useEffect(() => {
@@ -171,7 +176,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         showBanner({
           id: `delivery_events:${event.eventId}`,
           kind: 'delivery',
-          title: '문 앞에 배달이 왔어요',
+          title: '택배가 감지됐어요!',
           body: '눌러서 문 앞 사진을 확인하세요.',
           target: { collection: 'delivery_events', id: event.eventId },
         });
@@ -244,6 +249,20 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       openDelivery: (id) => setOpenedEntry({ collection: 'delivery_events', id }),
       closeVisit: () => setOpenedEntry(null),
       dismissBanner,
+      previewDeliveryBanner: () => {
+        const next: AppBanner = {
+          id: `preview:${Date.now()}`,
+          kind: 'delivery',
+          title: '택배가 감지됐어요!',
+          body: '눌러서 문 앞 사진을 확인하세요.',
+          target: { collection: 'delivery_events', id: '__preview__' },
+        };
+        setBanner((current) => {
+          if (!current) return next;
+          bannerQueue.current.push(next);
+          return current;
+        });
+      },
       simulateRegisteredMail: async (isHome) => {
         const visit = await visitorDevice.simulateRegisteredMail(isHome);
         setVisits((current) => [visit, ...current]);

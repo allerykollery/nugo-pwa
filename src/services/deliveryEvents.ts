@@ -13,15 +13,21 @@ function fileName(path: string) {
   return parts.at(-1) ?? '';
 }
 
-function afterPhotoGsUrl(afterPhoto: string | null, storagePaths: unknown) {
+function isRemoteMediaRef(value: string) {
+  return value.startsWith('gs://') || value.startsWith('https://') || value.startsWith('http://');
+}
+
+function afterPhotoStorageRef(afterPhoto: string | null, storagePaths: unknown) {
   if (!storagePaths || typeof storagePaths !== 'object') return null;
   const map = storagePaths as Record<string, unknown>;
   const afterName = afterPhoto ? fileName(afterPhoto) : '';
   const named = afterName ? map[afterName] : null;
-  if (typeof named === 'string' && named.startsWith('gs://')) return named;
+  if (typeof named === 'string' && isRemoteMediaRef(named)) return named;
+  const keyed = map.after_photo ?? map.afterPhoto;
+  if (typeof keyed === 'string' && isRemoteMediaRef(keyed)) return keyed;
   for (const [key, value] of Object.entries(map)) {
-    if (typeof value !== 'string' || !value.startsWith('gs://')) continue;
-    if (key.includes('_after.') || value.includes('_after.')) return value;
+    if (typeof value !== 'string' || !isRemoteMediaRef(value)) continue;
+    if (key.includes('_after.') || key.includes('after_photo') || value.includes('_after.')) return value;
   }
   return null;
 }
@@ -49,7 +55,7 @@ export function mapDeliveryEvent(id: string, data: Record<string, unknown>): Del
     startedAt,
     endedAt: toIso(data.ended_at),
     afterPhotoLocalPath,
-    afterPhotoGsUrl: afterPhotoGsUrl(afterPhotoLocalPath, data.storage_paths),
+    afterPhotoGsUrl: afterPhotoStorageRef(afterPhotoLocalPath, data.storage_paths),
     newObjectCandidate: data.new_object_candidate === true,
     status,
     uploadedToStorage: data.uploaded_to_storage === true,
@@ -60,10 +66,10 @@ export function mapDeliveryEvent(id: string, data: Record<string, unknown>): Del
 export function subscribeDeliveryEvents(
   onData: (events: DeliveryEvent[]) => void,
   onError: () => void,
-  onAdded?: (event: DeliveryEvent) => void,
+  onNewlyQualifying?: (event: DeliveryEvent) => void,
 ): Unsubscribe {
-  const knownIds = new Set<string>();
-  const startedAt = Date.now();
+  const previouslyQualifying = new Map<string, boolean>();
+  let primed = false;
 
   return onSnapshot(
     collection(getFirebaseDb(), 'delivery_events'),
@@ -74,25 +80,54 @@ export function subscribeDeliveryEvents(
       });
       onData(events);
 
-      const withinGrace = Date.now() - startedAt < 2500;
+      if (!primed) {
+        for (const event of events) {
+          previouslyQualifying.set(event.eventId, isVisibleDeliveryEvent(event));
+        }
+        if (!snapshot.metadata.fromCache) primed = true;
+        return;
+      }
+
       for (const change of snapshot.docChanges()) {
-        if (change.type !== 'added' || knownIds.has(change.doc.id)) continue;
-        knownIds.add(change.doc.id);
-        if (withinGrace) continue;
+        if (change.type === 'removed') {
+          const removed = mapDeliveryEvent(change.doc.id, change.doc.data() as Record<string, unknown>);
+          if (removed) previouslyQualifying.set(removed.eventId, false);
+          continue;
+        }
         const event = mapDeliveryEvent(change.doc.id, change.doc.data() as Record<string, unknown>);
-        if (event && isVisibleDeliveryEvent(event)) onAdded?.(event);
+        if (!event) continue;
+        const nowQualifies = isVisibleDeliveryEvent(event);
+        const wasQualifying = previouslyQualifying.get(event.eventId) === true;
+        previouslyQualifying.set(event.eventId, nowQualifies);
+        if (nowQualifies && !wasQualifying) onNewlyQualifying?.(event);
       }
     },
     () => onError(),
   );
 }
 
-export async function getAfterPhotoDownloadUrl(event: DeliveryEvent) {
-  if (!event.uploadedToStorage || !event.afterPhotoGsUrl) return null;
-  return getGsDownloadUrl(event.afterPhotoGsUrl);
+export async function resolveStorageDownloadUrl(pathOrUrl: string) {
+  if (pathOrUrl.startsWith('https://') || pathOrUrl.startsWith('http://')) return pathOrUrl;
+  return getDownloadURL(ref(getFirebaseStorage(), pathOrUrl));
+}
+
+export function classifyStorageError(error: unknown): 'missing' | 'permission' | 'error' {
+  const code =
+    error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : '';
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const haystack = `${code} ${message}`.toLowerCase();
+  if (
+    haystack.includes('unauthorized') ||
+    haystack.includes('unauthenticated') ||
+    haystack.includes('forbidden') ||
+    haystack.includes('permission')
+  ) {
+    return 'permission';
+  }
+  if (haystack.includes('object-not-found') || haystack.includes('not-found')) return 'missing';
+  return 'error';
 }
 
 export async function getGsDownloadUrl(gsUrl: string) {
-  // Modular SDK: ref(storage, gs://...) is the equivalent of namespaced refFromURL().
-  return getDownloadURL(ref(getFirebaseStorage(), gsUrl));
+  return resolveStorageDownloadUrl(gsUrl);
 }
