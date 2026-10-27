@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 // @ts-expect-error Expo web bundles react-dom without a separate types package.
 import { createPortal } from 'react-dom';
-import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { DownloadButton } from '@/components/DownloadButton';
 import { LineIcon } from '@/components/LineIcon';
@@ -14,12 +14,14 @@ export function DeliveryPopup() {
   const { deliveryEvents, openedEntry, closeVisit } = useAppState();
   const { height } = useWindowDimensions();
   const [toastVisible, setToastVisible] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const event =
     openedEntry?.collection === 'delivery_events'
       ? deliveryEvents.find((item) => item.eventId === openedEntry.id)
       : null;
 
   useEffect(() => {
+    setMounted(true);
     if (typeof window === 'undefined') return;
     const show = () => {
       setToastVisible(true);
@@ -30,7 +32,7 @@ export function DeliveryPopup() {
   }, []);
 
   const toast =
-    toastVisible && Platform.OS === 'web' && typeof document !== 'undefined'
+    mounted && toastVisible && typeof document !== 'undefined'
       ? createPortal(
           <div
             id="nugo-gallery-toast"

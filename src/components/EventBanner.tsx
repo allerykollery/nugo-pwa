@@ -1,21 +1,26 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 // @ts-expect-error Expo web bundles react-dom without a separate types package.
 import { createPortal } from 'react-dom';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { emojiFont, fontFamily, palette } from '@/constants/design';
 import { useAppState } from '@/state/AppState';
 
 export function EventBanner() {
   const { banner, dismissBanner, openVisit, openDelivery } = useAppState();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!banner) return;
-    const hide = setTimeout(() => dismissBanner(banner.id), 4200);
+    const hide = setTimeout(() => dismissBanner(banner.id), 5000);
     return () => clearTimeout(hide);
   }, [banner, dismissBanner]);
 
-  if (!banner) return null;
+  if (!mounted || !banner || typeof document === 'undefined') return null;
 
   const card = (
     <Pressable
@@ -41,44 +46,32 @@ export function EventBanner() {
     </Pressable>
   );
 
-  if (Platform.OS === 'web' && typeof document !== 'undefined') {
-    return createPortal(
-      <div
-        id="nugo-event-banner"
-        style={{
-          position: 'fixed',
-          top: 12,
-          left: 16,
-          right: 16,
-          display: 'flex',
-          justifyContent: 'center',
-          zIndex: 2147483000,
-          animation: 'nugo-banner-in 320ms ease-out',
-        }}>
-        <style>{`
-          @keyframes nugo-banner-in {
-            from { transform: translateY(-120px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
-          }
-        `}</style>
-        {card}
-      </div>,
-      document.body,
-    );
-  }
-
-  return <View style={styles.wrap}>{card}</View>;
+  return createPortal(
+    <div
+      id="nugo-event-banner"
+      style={{
+        position: 'fixed',
+        top: 12,
+        left: 16,
+        right: 16,
+        display: 'flex',
+        justifyContent: 'center',
+        zIndex: 2147483000,
+        animation: 'nugo-banner-in 320ms ease-out',
+      }}>
+      <style>{`
+        @keyframes nugo-banner-in {
+          from { transform: translateY(-120px); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
+      `}</style>
+      {card}
+    </div>,
+    document.body,
+  );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    position: 'absolute',
-    top: 12,
-    left: 16,
-    right: 16,
-    alignItems: 'center',
-    zIndex: 200,
-  },
   card: {
     width: '100%',
     maxWidth: 430,

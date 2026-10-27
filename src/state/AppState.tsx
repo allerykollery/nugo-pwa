@@ -168,6 +168,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         setDeliveryError('배달 감지를 불러오지 못했어요.');
       },
       (event) => {
+        console.log('[nugo] new delivery event', event.eventId);
         showBanner({
           id: `delivery_events:${event.eventId}`,
           kind: 'delivery',
