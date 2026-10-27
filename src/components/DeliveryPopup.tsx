@@ -1,17 +1,7 @@
-import { createElement, useCallback, useEffect, useState } from 'react';
-import {
-  Animated,
-  Image,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { DownloadButton } from '@/components/DownloadButton';
 import { LineIcon } from '@/components/LineIcon';
 import { emojiFont, fontFamily, palette } from '@/constants/design';
 import { formatVisitTime } from '@/lib/visits';
@@ -21,24 +11,18 @@ import { useAppState } from '@/state/AppState';
 export function DeliveryPopup() {
   const { deliveryEvents, openedEntry, closeVisit } = useAppState();
   const { height } = useWindowDimensions();
-  const [toast] = useState(() => new Animated.Value(0));
   const [toastVisible, setToastVisible] = useState(false);
+  const hideToast = useRef<ReturnType<typeof setTimeout> | null>(null);
   const event =
     openedEntry?.collection === 'delivery_events'
       ? deliveryEvents.find((item) => item.eventId === openedEntry.id)
       : null;
 
   const showToast = useCallback(() => {
+    if (hideToast.current) clearTimeout(hideToast.current);
     setToastVisible(true);
-    toast.stopAnimation();
-    toast.setValue(1);
-    Animated.sequence([
-      Animated.delay(1400),
-      Animated.timing(toast, { duration: 500, toValue: 0, useNativeDriver: false }),
-    ]).start(({ finished }) => {
-      if (finished) setToastVisible(false);
-    });
-  }, [toast]);
+    hideToast.current = setTimeout(() => setToastVisible(false), 1800);
+  }, []);
 
   if (!event) return null;
 
@@ -72,9 +56,9 @@ export function DeliveryPopup() {
           </ScrollView>
 
           {toastVisible ? (
-            <Animated.View pointerEvents="none" style={[styles.toast, { opacity: toast }]}>
+            <View pointerEvents="none" style={styles.toast}>
               <Text style={styles.toastText}>갤러리에 저장되었습니다</Text>
-            </Animated.View>
+            </View>
           ) : null}
         </View>
       </View>
@@ -138,53 +122,6 @@ function AfterPhoto({
   );
 }
 
-function DownloadButton({ onPress }: { onPress: () => void }) {
-  const icon = <LineIcon color={palette.key} name="download" size={18} />;
-  if (Platform.OS === 'web') {
-    return createElement(
-      'button',
-      {
-        'aria-label': '다운로드',
-        onClick: (event: { preventDefault: () => void; stopPropagation: () => void }) => {
-          event.preventDefault();
-          event.stopPropagation();
-          onPress();
-        },
-        style: {
-          position: 'absolute',
-          top: 12,
-          right: 12,
-          width: 40,
-          height: 40,
-          borderRadius: 14,
-          border: 'none',
-          background: palette.surface,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          boxShadow: '0 6px 14px rgba(28, 35, 51, 0.12)',
-          zIndex: 4,
-          padding: 0,
-        },
-        type: 'button',
-      },
-      icon,
-    );
-  }
-
-  return (
-    <Pressable
-      accessibilityLabel="다운로드"
-      accessibilityRole="button"
-      hitSlop={8}
-      onPress={onPress}
-      style={({ pressed }) => [styles.download, pressed && styles.pressed]}>
-      {icon}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
@@ -219,19 +156,6 @@ const styles = StyleSheet.create({
   photoFallback: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
   photoEmoji: { fontFamily: emojiFont, fontSize: 36, backgroundColor: 'transparent' },
   photoStatus: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '600' },
-  download: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: palette.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
-    boxShadow: '0 6px 14px rgba(28, 35, 51, 0.12)',
-  },
   toast: {
     position: 'absolute',
     left: 24,
@@ -245,5 +169,4 @@ const styles = StyleSheet.create({
     zIndex: 6,
   },
   toastText: { color: palette.surface, fontFamily, fontSize: 12, fontWeight: '600' },
-  pressed: { opacity: 0.72 },
 });
