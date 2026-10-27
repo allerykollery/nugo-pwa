@@ -105,10 +105,18 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const onToast = () => flashGalleryToast();
+    const onClick = (event: Event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.('#nugo-download-photo')) flashGalleryToast();
+    };
     window.addEventListener('nugo-gallery-toast', onToast);
-    return () => window.removeEventListener('nugo-gallery-toast', onToast);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('nugo-gallery-toast', onToast);
+      document.removeEventListener('click', onClick, true);
+    };
   }, [flashGalleryToast]);
 
   useEffect(() => {

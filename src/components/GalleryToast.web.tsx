@@ -1,12 +1,16 @@
+// @ts-expect-error Expo web bundles react-dom without a separate types package.
+import { createPortal } from 'react-dom';
+
 import { fontFamily, palette } from '@/constants/design';
 import { useAppState } from '@/state/AppState';
 
 export function GalleryToast() {
   const { galleryToastVisible } = useAppState();
-  if (!galleryToastVisible) return null;
+  if (!galleryToastVisible || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
+      id="nugo-gallery-toast"
       style={{
         position: 'fixed',
         left: 0,
@@ -14,7 +18,7 @@ export function GalleryToast() {
         bottom: 96,
         display: 'flex',
         justifyContent: 'center',
-        zIndex: 99999,
+        zIndex: 2147483647,
         pointerEvents: 'none',
         animation: 'nugo-toast-fade 1.8s ease forwards',
       }}>
@@ -39,6 +43,7 @@ export function GalleryToast() {
         }}>
         갤러리에 저장되었습니다
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
