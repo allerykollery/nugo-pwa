@@ -16,14 +16,14 @@ export function EventBanner() {
     translateY.setValue(-140);
     opacity.setValue(0);
     Animated.parallel([
-      Animated.timing(translateY, { duration: 280, toValue: 0, useNativeDriver: true }),
-      Animated.timing(opacity, { duration: 220, toValue: 1, useNativeDriver: true }),
+      Animated.timing(translateY, { duration: 280, toValue: 0, useNativeDriver: false }),
+      Animated.timing(opacity, { duration: 220, toValue: 1, useNativeDriver: false }),
     ]).start();
 
     const hide = setTimeout(() => {
       Animated.parallel([
-        Animated.timing(translateY, { duration: 240, toValue: -140, useNativeDriver: true }),
-        Animated.timing(opacity, { duration: 240, toValue: 0, useNativeDriver: true }),
+        Animated.timing(translateY, { duration: 240, toValue: -140, useNativeDriver: false }),
+        Animated.timing(opacity, { duration: 240, toValue: 0, useNativeDriver: false }),
       ]).start(({ finished }) => {
         if (finished) dismissBanner(banner.id);
       });
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
     paddingHorizontal: 16,
-    zIndex: 40,
+    zIndex: 200,
   },
   card: {
     width: '100%',

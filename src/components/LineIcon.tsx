@@ -20,7 +20,7 @@ export function LineIcon({
   };
 
   return (
-    <Svg fill="none" height={size} viewBox="0 0 24 24" width={size}>
+    <Svg fill="none" height={size} pointerEvents="none" viewBox="0 0 24 24" width={size}>
       {name === 'home' ? <Path {...stroke} d="M4 10.7 12 4l8 6.7V20a1 1 0 0 1-1 1h-5.1v-6.2H10.1V21H5a1 1 0 0 1-1-1z" /> : null}
       {name === 'visits' ? (
         <>

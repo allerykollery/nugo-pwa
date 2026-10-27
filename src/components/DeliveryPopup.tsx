@@ -20,11 +20,25 @@ import { useAppState } from '@/state/AppState';
 export function DeliveryPopup() {
   const { deliveryEvents, openedEntry, closeVisit } = useAppState();
   const { height } = useWindowDimensions();
+  const [toast] = useState(() => new Animated.Value(0));
+  const [toastVisible, setToastVisible] = useState(false);
   const event =
     openedEntry?.collection === 'delivery_events'
       ? deliveryEvents.find((item) => item.eventId === openedEntry.id)
       : null;
   if (!event) return null;
+
+  const showToast = () => {
+    setToastVisible(true);
+    toast.stopAnimation();
+    toast.setValue(1);
+    Animated.sequence([
+      Animated.delay(1400),
+      Animated.timing(toast, { duration: 500, toValue: 0, useNativeDriver: false }),
+    ]).start(({ finished }) => {
+      if (finished) setToastVisible(false);
+    });
+  };
 
   return (
     <Modal animationType="fade" onRequestClose={closeVisit} transparent visible>
@@ -48,10 +62,17 @@ export function DeliveryPopup() {
               key={`${event.eventId}:${event.afterPhotoGsUrl}:${event.uploadedToStorage}`}
               afterPhotoGsUrl={event.afterPhotoGsUrl}
               eventId={event.eventId}
+              onDownloadPress={showToast}
               uploadedToStorage={event.uploadedToStorage}
             />
             <Text style={styles.notice}>문 앞에 새로운 물체 후보가 감지됐어요.</Text>
           </ScrollView>
+
+          {toastVisible ? (
+            <Animated.View pointerEvents="none" style={[styles.toast, { opacity: toast }]}>
+              <Text style={styles.toastText}>갤러리에 저장되었습니다</Text>
+            </Animated.View>
+          ) : null}
         </View>
       </View>
     </Modal>
@@ -62,16 +83,16 @@ function AfterPhoto({
   eventId,
   uploadedToStorage,
   afterPhotoGsUrl,
+  onDownloadPress,
 }: {
   eventId: string;
   uploadedToStorage: boolean;
   afterPhotoGsUrl: string | null;
+  onDownloadPress: () => void;
 }) {
   const waiting = !uploadedToStorage || !afterPhotoGsUrl;
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [toast] = useState(() => new Animated.Value(0));
-  const [toastVisible, setToastVisible] = useState(false);
 
   useEffect(() => {
     if (waiting || !afterPhotoGsUrl) return;
@@ -95,18 +116,6 @@ function AfterPhoto({
 
   const photoState = waiting || (!photoUrl && !failed) ? 'uploading' : failed || !photoUrl ? 'error' : 'ready';
 
-  const showToast = () => {
-    setToastVisible(true);
-    toast.setValue(1);
-    Animated.timing(toast, {
-      duration: 1600,
-      toValue: 0,
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) setToastVisible(false);
-    });
-  };
-
   return (
     <View style={styles.photoWrap}>
       {photoState === 'ready' && photoUrl ? (
@@ -122,15 +131,11 @@ function AfterPhoto({
       <Pressable
         accessibilityLabel="다운로드"
         accessibilityRole="button"
-        onPress={showToast}
+        hitSlop={8}
+        onPress={onDownloadPress}
         style={({ pressed }) => [styles.download, pressed && styles.pressed]}>
         <LineIcon color={palette.key} name="download" size={18} />
       </Pressable>
-      {toastVisible ? (
-        <Animated.View pointerEvents="none" style={[styles.toast, { opacity: toast }]}>
-          <Text style={styles.toastText}>갤러리에 저장되었습니다</Text>
-        </Animated.View>
-      ) : null}
     </View>
   );
 }
@@ -178,16 +183,20 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 2,
     boxShadow: '0 6px 14px rgba(28, 35, 51, 0.12)',
   },
   toast: {
     position: 'absolute',
-    alignSelf: 'center',
-    bottom: 16,
+    left: 24,
+    right: 24,
+    bottom: 18,
+    alignItems: 'center',
     backgroundColor: palette.key,
     borderRadius: 999,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
+    zIndex: 6,
   },
   toastText: { color: palette.surface, fontFamily, fontSize: 12, fontWeight: '600' },
   pressed: { opacity: 0.72 },

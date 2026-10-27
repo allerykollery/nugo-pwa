@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { DeliveryPopup } from '@/components/DeliveryPopup';
 import { EventBanner } from '@/components/EventBanner';
@@ -18,17 +18,23 @@ export default function RootLayout() {
 
   return (
     <AppStateProvider>
-      <Tabs
-        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: palette.background } }}
-        tabBar={(props) => <NugoTabBar {...props} />}>
-        <Tabs.Screen name="index" options={{ title: '홈' }} />
-        <Tabs.Screen name="visits" options={{ title: '방문 기록' }} />
-        <Tabs.Screen name="settings" options={{ title: '설정' }} />
-        <Tabs.Screen name="visit/[id]" options={{ href: null }} />
-      </Tabs>
+      <View style={styles.root}>
+        <Tabs
+          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: palette.background } }}
+          tabBar={(props) => <NugoTabBar {...props} />}>
+          <Tabs.Screen name="index" options={{ title: '홈' }} />
+          <Tabs.Screen name="visits" options={{ title: '방문 기록' }} />
+          <Tabs.Screen name="settings" options={{ title: '설정' }} />
+          <Tabs.Screen name="visit/[id]" options={{ href: null }} />
+        </Tabs>
+        <EventBanner />
+      </View>
       <VisitPopup />
       <DeliveryPopup />
-      <EventBanner />
     </AppStateProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});
