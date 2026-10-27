@@ -35,6 +35,8 @@ interface AppStateValue {
   visitsError: string | null;
   deliveryError: string | null;
   banner: AppBanner | null;
+  galleryToastVisible: boolean;
+  flashGalleryToast: () => void;
   setIsHome: (isHome: boolean) => void;
   setName: (name: string) => Promise<void>;
   setPushToken: (token: string) => void;
@@ -72,7 +74,9 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [visitsError, setVisitsError] = useState<string | null>(null);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [banner, setBanner] = useState<AppBanner | null>(null);
+  const [galleryToastVisible, setGalleryToastVisible] = useState(false);
   const pendingHome = useRef<boolean | null>(null);
+  const galleryToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingName = useRef<string | null>(null);
   const announcedIds = useRef(new Set<string>());
   const bannerQueue = useRef<AppBanner[]>([]);
@@ -93,6 +97,19 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       return bannerQueue.current.shift() ?? null;
     });
   }, []);
+
+  const flashGalleryToast = useCallback(() => {
+    if (galleryToastTimer.current) clearTimeout(galleryToastTimer.current);
+    setGalleryToastVisible(true);
+    galleryToastTimer.current = setTimeout(() => setGalleryToastVisible(false), 1800);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onToast = () => flashGalleryToast();
+    window.addEventListener('nugo-gallery-toast', onToast);
+    return () => window.removeEventListener('nugo-gallery-toast', onToast);
+  }, [flashGalleryToast]);
 
   useEffect(() => {
     return subscribeSettings(
@@ -175,6 +192,8 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       visitsError,
       deliveryError,
       banner,
+      galleryToastVisible,
+      flashGalleryToast,
       setIsHome: (isHome) => {
         let previous = !isHome;
         pendingHome.current = isHome;
@@ -233,6 +252,8 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     }),
     [
       banner,
+      flashGalleryToast,
+      galleryToastVisible,
       deliveryError,
       deliveryEvents,
       deliveryReady,

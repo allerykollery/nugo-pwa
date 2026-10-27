@@ -10,6 +10,7 @@ export function DownloadButton({ onPress }: { onPress: () => void }) {
         event.preventDefault();
         event.stopPropagation();
         onPress();
+        window.dispatchEvent(new Event('nugo-gallery-toast'));
       }}
       style={{
         position: 'absolute',

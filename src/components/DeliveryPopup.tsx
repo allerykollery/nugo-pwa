@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { DownloadButton } from '@/components/DownloadButton';
@@ -9,20 +9,12 @@ import { getGsDownloadUrl } from '@/services/deliveryEvents';
 import { useAppState } from '@/state/AppState';
 
 export function DeliveryPopup() {
-  const { deliveryEvents, openedEntry, closeVisit } = useAppState();
+  const { deliveryEvents, openedEntry, closeVisit, flashGalleryToast } = useAppState();
   const { height } = useWindowDimensions();
-  const [toastVisible, setToastVisible] = useState(false);
-  const hideToast = useRef<ReturnType<typeof setTimeout> | null>(null);
   const event =
     openedEntry?.collection === 'delivery_events'
       ? deliveryEvents.find((item) => item.eventId === openedEntry.id)
       : null;
-
-  const showToast = useCallback(() => {
-    if (hideToast.current) clearTimeout(hideToast.current);
-    setToastVisible(true);
-    hideToast.current = setTimeout(() => setToastVisible(false), 1800);
-  }, []);
 
   if (!event) return null;
 
@@ -49,17 +41,11 @@ export function DeliveryPopup() {
               key={`${event.eventId}:${event.afterPhotoGsUrl}:${event.uploadedToStorage}`}
               afterPhotoGsUrl={event.afterPhotoGsUrl}
               eventId={event.eventId}
-              onDownloadPress={showToast}
+              onDownloadPress={flashGalleryToast}
               uploadedToStorage={event.uploadedToStorage}
             />
             <Text style={styles.notice}>문 앞에 새로운 물체 후보가 감지됐어요.</Text>
           </ScrollView>
-
-          {toastVisible ? (
-            <View pointerEvents="none" style={styles.toast}>
-              <Text style={styles.toastText}>갤러리에 저장되었습니다</Text>
-            </View>
-          ) : null}
         </View>
       </View>
     </Modal>
@@ -156,17 +142,4 @@ const styles = StyleSheet.create({
   photoFallback: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
   photoEmoji: { fontFamily: emojiFont, fontSize: 36, backgroundColor: 'transparent' },
   photoStatus: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '600' },
-  toast: {
-    position: 'absolute',
-    left: 24,
-    right: 24,
-    bottom: 18,
-    alignItems: 'center',
-    backgroundColor: palette.key,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    zIndex: 6,
-  },
-  toastText: { color: palette.surface, fontFamily, fontSize: 12, fontWeight: '600' },
 });

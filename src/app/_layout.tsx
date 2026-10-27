@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import { DeliveryPopup } from '@/components/DeliveryPopup';
 import { EventBanner } from '@/components/EventBanner';
+import { GalleryToast } from '@/components/GalleryToast';
 import { NugoTabBar } from '@/components/TabBar';
 import { VisitPopup } from '@/components/VisitPopup';
 import { palette } from '@/constants/design';
@@ -31,6 +32,7 @@ export default function RootLayout() {
       </View>
       <VisitPopup />
       <DeliveryPopup />
+      <GalleryToast />
     </AppStateProvider>
   );
 }
