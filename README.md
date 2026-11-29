@@ -28,52 +28,30 @@ cd nugo-pwa
 
 ### 앞으로 작업할 때마다 저장하기
 
+원격 푸시는 사용자가 그 작업에서 허락할 때만 합니다. 평소에는 로컬 커밋까지만 합니다.
+
 ```bash
 git pull origin main
 # ... 코드 수정 ...
 git add -A
 git commit -m "변경 요약"
+# 허락이 있을 때만
 git push origin main
+git push github main
 ```
 
-Cloud Agent로 이어서 작업할 때도 같은 `main`에 commit/push 하면, 로컬에서는 `git pull`만 하면 최신을 받을 수 있습니다.
+### GitHub
 
-### GitHub에 올리기
+저장소: https://github.com/allerykollery/nugo-pwa (private)
 
-이 Cloud Agent VM에서는 GitHub **생성/푸시 토큰이 없어** 여기서 바로 `github.com` 저장소를 만들 수 없습니다. 아래처럼 한 번만 연결하면 됩니다.
-
-1. GitHub에서 빈 저장소 생성: https://github.com/new  
-   - 이름 예: `nugo-pwa`  
-   - **README / .gitignore / license는 추가하지 않기** (빈 저장소)
-2. 로컬에서 Origin 클론본을 GitHub로 푸시:
+이 저장소의 `github` 리모트는 그 주소를 가리킵니다. Cloud Agent VM에는 GitHub 푸시 로그인이 없어서, 최초 업로드는 본인 컴퓨터에서 한 번 실행해야 합니다.
 
 ```bash
+git clone https://origin.cursor.com/allerykollery/nugo-pwa.git
 cd nugo-pwa
 git remote add github https://github.com/allerykollery/nugo-pwa.git
 git push -u github main
 ```
-
-ZIP만 쓰는 경우:
-
-```bash
-unzip nugo-pwa-source.zip
-cd nugo-pwa
-git init
-git branch -M main
-git remote add origin https://github.com/allerykollery/nugo-pwa.git
-git add -A
-git commit -m "Initial commit: NUGO PWA"
-git push -u origin main
-```
-
-이후부터는 GitHub를 기준으로 쓰려면:
-
-```bash
-git pull origin main   # 또는 github remote 이름에 맞게
-git push origin main
-```
-
-GitHub 빈 저장소를 만든 뒤 이 채팅에 `https://github.com/allerykollery/nugo-pwa`처럼 URL만 알려 주면, 연결 절차를 이어서 점검해 줄 수 있습니다.
 
 ## 현재 구현 범위
 

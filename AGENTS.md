@@ -1,5 +1,9 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Git push policy
+
+Do not `git push` to Origin or GitHub unless the user explicitly allows that push in the current request. Local commits are fine. The GitHub remote is `github` (`https://github.com/allerykollery/nugo-pwa.git`). Origin stays `origin`.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
