@@ -2,6 +2,79 @@
 
 AI가 방문 목적을 먼저 확인하고 사용자 상태에 맞춰 응대하는 현관 방문 관리 PWA 프로토타입입니다. Expo, React Native Web, Expo Router, TypeScript로 구성했습니다.
 
+## 저장소 · 다운로드 · 앞으로의 저장 방법
+
+현재 코드는 Cursor Origin 저장소에 올라가 있습니다.
+
+- Origin: [allerykollery/nugo-pwa](https://origin.cursor.com/allerykollery/nugo-pwa)
+- 기본 브랜치: `main`
+- 전체 소스 ZIP: Cursor 채팅/에이전트 화면의 아티팩트 `nugo-pwa-source.zip`
+
+### 내 컴퓨터에서 받아 두기 (Origin)
+
+```bash
+origin auth login
+origin repo clone allerykollery/nugo-pwa
+cd nugo-pwa
+npm install
+```
+
+HTTPS만 쓰는 경우:
+
+```bash
+git clone https://origin.cursor.com/allerykollery/nugo-pwa.git
+cd nugo-pwa
+```
+
+### 앞으로 작업할 때마다 저장하기
+
+```bash
+git pull origin main
+# ... 코드 수정 ...
+git add -A
+git commit -m "변경 요약"
+git push origin main
+```
+
+Cloud Agent로 이어서 작업할 때도 같은 `main`에 commit/push 하면, 로컬에서는 `git pull`만 하면 최신을 받을 수 있습니다.
+
+### GitHub에 올리기
+
+이 Cloud Agent VM에서는 GitHub **생성/푸시 토큰이 없어** 여기서 바로 `github.com` 저장소를 만들 수 없습니다. 아래처럼 한 번만 연결하면 됩니다.
+
+1. GitHub에서 빈 저장소 생성: https://github.com/new  
+   - 이름 예: `nugo-pwa`  
+   - **README / .gitignore / license는 추가하지 않기** (빈 저장소)
+2. 로컬에서 Origin 클론본을 GitHub로 푸시:
+
+```bash
+cd nugo-pwa
+git remote add github https://github.com/allerykollery/nugo-pwa.git
+git push -u github main
+```
+
+ZIP만 쓰는 경우:
+
+```bash
+unzip nugo-pwa-source.zip
+cd nugo-pwa
+git init
+git branch -M main
+git remote add origin https://github.com/allerykollery/nugo-pwa.git
+git add -A
+git commit -m "Initial commit: NUGO PWA"
+git push -u origin main
+```
+
+이후부터는 GitHub를 기준으로 쓰려면:
+
+```bash
+git pull origin main   # 또는 github remote 이름에 맞게
+git push origin main
+```
+
+GitHub 빈 저장소를 만든 뒤 이 채팅에 `https://github.com/allerykollery/nugo-pwa`처럼 URL만 알려 주면, 연결 절차를 이어서 점검해 줄 수 있습니다.
+
 ## 현재 구현 범위
 
 - 홈, 방문 기록, 방문 상세, 설정, 개발자 테스트 화면
