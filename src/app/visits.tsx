@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { LineIcon } from '@/components/LineIcon';
 import { HistoryDelivery, HistoryVisit, Screen } from '@/components/ui';
-import { emojiFont, fontFamily, palette } from '@/constants/design';
+import { fontFamily, palette } from '@/constants/design';
 import { groupHistoryItems, mergeHistoryItems } from '@/lib/history';
 import { useAppState } from '@/state/AppState';
 
@@ -38,7 +39,7 @@ export default function VisitsScreen() {
       </View>
 
       <View style={styles.notice}>
-        <Text style={styles.noticeEmoji}>📸</Text>
+        <LineIcon color={palette.key} name="camera" size={18} />
         <Text style={styles.noticeText}>일반 방문은 사진 1장, 이상 상황은 영상으로 남겨요.</Text>
       </View>
 
@@ -64,7 +65,9 @@ export default function VisitsScreen() {
 
       {!groups.length ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyEmoji}>🚪</Text>
+          <View style={styles.emptyIcon}>
+            <LineIcon color={palette.key} name="door" size={28} />
+          </View>
           <Text style={styles.emptyTitle}>{emptyTitle}</Text>
           <Text style={styles.emptyText}>{emptyText}</Text>
         </View>
@@ -86,14 +89,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  noticeEmoji: { fontFamily: emojiFont, fontSize: 16, backgroundColor: 'transparent' },
   noticeText: { flex: 1, color: palette.key, fontFamily, fontSize: 12, fontWeight: '600', lineHeight: 18 },
   group: { gap: 10 },
   groupHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },
   groupTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
   groupCount: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
   empty: { alignItems: 'center', gap: 6, paddingVertical: 48 },
-  emptyEmoji: { fontSize: 28, marginBottom: 4 },
+  emptyIcon: { marginBottom: 4 },
   emptyTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
   emptyText: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '500' },
 });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { KoreanTextInput } from '@/components/KoreanTextInput';
 import { LineIcon } from '@/components/LineIcon';
@@ -22,6 +22,13 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 1);
 const MINUTES = Array.from({ length: 12 }, (_, index) => index * 5);
 
+function formatScheduleDay(date: string) {
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || !month || !day) return date;
+  const weekday = WEEKDAYS[seoulWeekdayIndex(year, month, day)];
+  return `${month}월 ${day}일 ${weekday}요일`;
+}
+
 export default function ScheduleScreen() {
   const { authReady, authEmail, isTeam, signInForTeam } = useAppState();
   const today = seoulToday();
@@ -34,6 +41,8 @@ export default function ScheduleScreen() {
   const [saved, setSaved] = useState(false);
   const [editor, setEditor] = useState<VisitSchedule | 'new' | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [focusedDay, setFocusedDay] = useState<string | null>(null);
+  const keyboardNavigation = useRef(false);
 
   const monthId = `${year}-${month}`;
   const loading = isTeam && loadedKey !== monthId;
@@ -61,6 +70,22 @@ export default function ScheduleScreen() {
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
   const leading = seoulWeekdayIndex(year, month, 1);
   const total = daysInMonth(year, month);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const handleKeyDown = () => {
+      keyboardNavigation.current = true;
+    };
+    const handlePointerDown = () => {
+      keyboardNavigation.current = false;
+    };
+    document.addEventListener('keydown', handleKeyDown, true);
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true);
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+    };
+  }, []);
 
   const shiftMonth = (delta: number) => {
     const next = new Date(Date.UTC(year, month - 1 + delta, 1));
@@ -99,7 +124,13 @@ export default function ScheduleScreen() {
             const key = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             const active = key === selected;
             return (
-              <Pressable accessibilityRole="button" key={key} onPress={() => { setSelected(key); setSaved(false); }} style={styles.cell}>
+              <Pressable
+                accessibilityRole="button"
+                key={key}
+                onBlur={() => setFocusedDay((current) => current === key ? null : current)}
+                onFocus={() => setFocusedDay(keyboardNavigation.current ? key : null)}
+                onPress={() => { setSelected(key); setSaved(false); }}
+                style={[styles.cell, focusedDay === key && styles.cellFocused]}>
                 <View style={[styles.day, active && styles.dayOn]}>
                   <Text style={[styles.dayText, active && styles.dayTextOn]}>{day}</Text>
                   {marked.has(key) ? <View style={[styles.dot, active && styles.dotOn]} /> : <View style={styles.dotSpacer} />}
@@ -111,7 +142,7 @@ export default function ScheduleScreen() {
       </Card>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{formatKoreanDay(selected)}</Text>
+        <Text style={styles.sectionTitle}>{formatScheduleDay(selected)}</Text>
         {!authReady ? <Text style={styles.empty}>로그인 상태를 확인하는 중이에요.</Text> : null}
         {authReady && !isTeam ? (
           <View style={styles.loginBlock}>
@@ -127,8 +158,10 @@ export default function ScheduleScreen() {
         {isTeam && !loading && !error && dayItems.length === 0 ? <Text style={styles.empty}>예정된 방문이 없어요.</Text> : null}
         {isTeam ? dayItems.map((item) => (
           <Pressable accessibilityRole="button" key={item.id} onPress={() => setEditor(item)} style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
-            <Text style={styles.itemTime}>{seoulHm(new Date(item.startAt))}–{seoulHm(new Date(item.endAt))}</Text>
-            <Text style={styles.itemTitle}>{item.title}</Text>
+            <View style={styles.itemBody}>
+              <Text style={styles.itemTitle}>{item.title}</Text>
+              <Text style={styles.itemTime}>{seoulHm(new Date(item.startAt))}–{seoulHm(new Date(item.endAt))}</Text>
+            </View>
             <Text style={styles.itemType}>{scheduleTypeLabels[item.type]}</Text>
           </Pressable>
         )) : null}
@@ -354,7 +387,8 @@ const styles = StyleSheet.create({
   weekRow: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: '14.285%', height: 46, alignItems: 'center', justifyContent: 'center' },
+  cell: { width: '14.285%', height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', outlineWidth: 0 },
+  cellFocused: { boxShadow: '0 0 0 2px rgba(39, 54, 95, 0.28)' },
   day: { width: 36, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   dayOn: { backgroundColor: palette.key },
   dayText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '700' },
@@ -370,10 +404,11 @@ const styles = StyleSheet.create({
   empty: { color: palette.muted, fontFamily, fontSize: 14, fontWeight: '500' },
   error: { color: palette.danger, fontFamily, fontSize: 12, fontWeight: '600' },
   saved: { color: palette.success, fontFamily, fontSize: 12, fontWeight: '600' },
-  item: { backgroundColor: palette.surface, borderRadius: 18, padding: 14, gap: 3 },
-  itemTime: { color: palette.key, fontFamily, fontSize: 13, fontWeight: '700' },
+  item: { backgroundColor: palette.surface, borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  itemBody: { flex: 1, gap: 3 },
   itemTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
-  itemType: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
+  itemTime: { color: palette.key, fontFamily, fontSize: 13, fontWeight: '700' },
+  itemType: { color: palette.muted, fontFamily, fontSize: 11, fontWeight: '600' },
   add: { minHeight: 50, borderRadius: 16, backgroundColor: palette.key, alignItems: 'center', justifyContent: 'center' },
   addText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.72 },

@@ -15,7 +15,10 @@ export type IconName =
   | 'guest'
   | 'inspection'
   | 'question'
-  | 'alert';
+  | 'alert'
+  | 'camera'
+  | 'door'
+  | 'family';
 
 export function LineIcon({
   name,
@@ -39,8 +42,7 @@ export function LineIcon({
       {name === 'home' ? <Path {...stroke} d="M4 10.7 12 4l8 6.7V20a1 1 0 0 1-1 1h-5.1v-6.2H10.1V21H5a1 1 0 0 1-1-1z" /> : null}
       {name === 'away' ? (
         <>
-          <Circle {...stroke} cx="13" cy="5" r="2" />
-          <Path {...stroke} d="m10 21 1.3-6.2-2.8-2.5 2.1-4.1 3.1 2.3 3.3.5M13 13.5l3 2.4 2 4.1M6 21l2-5" />
+          <Path {...stroke} d="M5 20V4h9v16M9 12h10M16 9l3 3-3 3" />
         </>
       ) : null}
       {name === 'visits' ? (
@@ -75,14 +77,14 @@ export function LineIcon({
       ) : null}
       {name === 'registeredMail' ? (
         <>
-          <Path {...stroke} d="M5 9h14v11H5zM8 9V5h7l2 2v2" />
-          <Path {...stroke} d="m5 11 7 5 7-5" />
+          <Path {...stroke} d="M4 6h16v12H4z" />
+          <Path {...stroke} d="m4 8 8 6 8-6" />
         </>
       ) : null}
       {name === 'delivery' ? (
         <>
           <Path {...stroke} d="m4.5 8 7.5-4 7.5 4v8L12 20l-7.5-4zM4.5 8l7.5 4 7.5-4M12 12v8" />
-          <Path {...stroke} d="m8.5 6 7.5 4" />
+          <Path {...stroke} d="m9 5.6 7.5 4v4l-2-1-2 1v-4l-7-3.8" />
         </>
       ) : null}
       {name === 'food' ? (
@@ -99,7 +101,8 @@ export function LineIcon({
       ) : null}
       {name === 'inspection' ? (
         <>
-          <Path {...stroke} d="m14.5 6.5 3-3a4 4 0 0 1-5 5L6 15l-2 5 5-2 6.5-6.5a4 4 0 0 1 5-5l-3 3z" />
+          <Path {...stroke} d="M8 5H6a1 1 0 0 0-1 1v14h14V6a1 1 0 0 0-1-1h-2M9 3h6v4H9z" />
+          <Path {...stroke} d="m8.5 14 2.2 2.2 4.8-5" />
         </>
       ) : null}
       {name === 'question' ? (
@@ -112,6 +115,26 @@ export function LineIcon({
         <>
           <Path {...stroke} d="m12 4 9 16H3z" />
           <Path {...stroke} d="M12 9v5M12 17.5v.1" />
+        </>
+      ) : null}
+      {name === 'camera' ? (
+        <>
+          <Path {...stroke} d="M4 8h4l1.5-2h5L16 8h4v11H4z" />
+          <Circle {...stroke} cx="12" cy="13.5" r="3" />
+        </>
+      ) : null}
+      {name === 'door' ? (
+        <>
+          <Path {...stroke} d="M6 21V3h12v18M3 21h18" />
+          <Circle {...stroke} cx="14.5" cy="12" r="0.7" />
+        </>
+      ) : null}
+      {name === 'family' ? (
+        <>
+          <Circle {...stroke} cx="12" cy="7" r="2.5" />
+          <Circle {...stroke} cx="5.5" cy="9" r="2" />
+          <Circle {...stroke} cx="18.5" cy="9" r="2" />
+          <Path {...stroke} d="M7.5 20a4.5 4.5 0 0 1 9 0M1.8 19a3.7 3.7 0 0 1 4.7-3.6M22.2 19a3.7 3.7 0 0 0-4.7-3.6" />
         </>
       ) : null}
     </Svg>

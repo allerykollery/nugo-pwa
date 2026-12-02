@@ -3,12 +3,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type Vie
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LineIcon, type IconName } from '@/components/LineIcon';
-import { emojiFont, fontFamily, palette } from '@/constants/design';
+import { fontFamily, palette } from '@/constants/design';
 import {
   formatClock,
   formatVisitTime,
   historyBadge,
-  visitEmoji,
   visitTitles,
   type BadgeTone,
 } from '@/lib/visits';
@@ -23,6 +22,14 @@ const visitIcons: Record<Visit['type'], IconName> = {
   unconfirmed: 'question',
   unknown: 'alert',
 };
+
+function VisitTypeIcon({ type }: { type: Visit['type'] }) {
+  return (
+    <View style={styles.lineIcon}>
+      <LineIcon color={palette.key} name={visitIcons[type]} size={24} />
+    </View>
+  );
+}
 
 export function Screen({ children }: PropsWithChildren) {
   return (
@@ -100,9 +107,7 @@ export function RecentVisit({ visit, onPress }: { visit: Visit; onPress: () => v
   const badge = historyBadge(visit);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}>
-      <View style={styles.lineIcon}>
-        <LineIcon color={palette.key} name={visitIcons[visit.type]} size={24} />
-      </View>
+      <VisitTypeIcon type={visit.type} />
       <View style={styles.recentBody}>
         <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
         <Text style={styles.meta}>{formatVisitTime(visit.createdAt, true)}</Text>
@@ -115,7 +120,9 @@ export function RecentVisit({ visit, onPress }: { visit: Visit; onPress: () => v
 export function HistoryDelivery({ startedAt, onPress }: { startedAt: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.historyCard, pressed && styles.pressed]}>
-      <Text style={styles.emoji}>📦</Text>
+      <View style={styles.lineIcon}>
+        <LineIcon color={palette.key} name="delivery" size={24} />
+      </View>
       <View style={styles.recentBody}>
         <Text style={styles.itemTitle}>택배</Text>
         <Text style={styles.meta}>{formatClock(startedAt)}</Text>
@@ -129,7 +136,7 @@ export function HistoryVisit({ visit, onPress }: { visit: Visit; onPress: () => 
 
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.historyCard, pressed && styles.pressed]}>
-      <Text style={styles.emoji}>{visitEmoji[visit.type]}</Text>
+      <VisitTypeIcon type={visit.type} />
       <View style={styles.recentBody}>
         <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
         <Text style={styles.meta}>{formatClock(visit.createdAt)}</Text>
@@ -169,12 +176,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   toggleItemOn: { backgroundColor: palette.key },
-  emoji: {
-    fontFamily: emojiFont,
-    fontSize: 24,
-    backgroundColor: 'transparent',
-    lineHeight: 30,
-  },
   lineIcon: { width: 30, alignItems: 'center', justifyContent: 'center' },
   toggleLabel: { color: palette.muted, fontFamily, fontSize: 15, fontWeight: '600' },
   toggleLabelOn: { color: palette.surface },
