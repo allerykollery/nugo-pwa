@@ -32,6 +32,15 @@ export default function SettingsScreen() {
     removeFamilyMember,
     settingsError,
     previewDeliveryBanner,
+    voiceGender,
+    voiceReady,
+    voiceError,
+    setVoiceGender,
+    authReady,
+    authEmail,
+    isTeam,
+    signInForTeam,
+    retrySettings,
   } = useAppState();
   const [draftName, setDraftName] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -41,6 +50,7 @@ export default function SettingsScreen() {
   const [customRelation, setCustomRelation] = useState('');
   const [memberName, setMemberName] = useState('');
   const [formKey, setFormKey] = useState(0);
+  const [voiceLoginError, setVoiceLoginError] = useState<string | null>(null);
   const relationship = selectedRelation === '직접 입력' ? customRelation.trim() : (selectedRelation ?? '');
   const canAdd = memberName.trim().length > 0 && relationship.length > 0;
 
@@ -97,6 +107,52 @@ export default function SettingsScreen() {
         </Text>
         {saved ? <Text style={styles.saved}>저장되었습니다.</Text> : null}
         {saveError || settingsError ? <Text style={styles.saveError}>{saveError ? '이름을 저장하지 못했어요.' : settingsError}</Text> : null}
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.label}>음성 설정</Text>
+        <Text style={styles.helper}>다음 초인종부터 선택한 목소리로 응대해요.</Text>
+        {authReady && !authEmail ? <Text style={styles.helper}>음성을 바꾸려면 팀 계정으로 로그인해요.</Text> : null}
+        {authReady && authEmail && !isTeam ? <Text style={styles.saveError}>이 계정은 음성을 바꿀 수 없어요.</Text> : null}
+        {voiceLoginError ? <Text style={styles.saveError}>{voiceLoginError}</Text> : null}
+        {authReady && !isTeam ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void signInForTeam().then(() => setVoiceLoginError(null)).catch(() => setVoiceLoginError('로그인하지 못했어요.'))}
+            style={({ pressed }) => [styles.previewButton, pressed && styles.pressed]}>
+            <Text style={styles.previewText}>{authEmail ? '다른 계정으로 로그인' : 'Google로 로그인'}</Text>
+          </Pressable>
+        ) : null}
+        <View style={styles.voiceRow}>
+          {(
+            [
+              ['female', '여성'],
+              ['male', '남성'],
+            ] as const
+          ).map(([value, label]) => {
+            const selected = voiceReady && voiceGender === value;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                disabled={!voiceReady}
+                key={value}
+                onPress={() => setVoiceGender(value)}
+                style={[styles.voiceOption, selected && styles.voiceOptionOn, !voiceReady && styles.voiceOptionDisabled]}>
+                <Text style={[styles.voiceOptionText, selected && styles.voiceOptionTextOn]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {!voiceReady && !voiceError ? <Text style={styles.helper}>음성 설정을 불러오는 중이에요.</Text> : null}
+        {voiceError ? (
+          <View style={styles.voiceErrorRow}>
+            <Text style={styles.saveError}>{voiceError}</Text>
+            <Pressable accessibilityRole="button" onPress={retrySettings} style={styles.miniButton}>
+              <Text style={styles.miniText}>다시 시도</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </Card>
 
       <Card style={styles.card}>
@@ -295,6 +351,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   previewText: { color: palette.key, fontFamily, fontSize: 14, fontWeight: '700' },
+  voiceRow: { flexDirection: 'row', backgroundColor: palette.soft, borderRadius: 18, padding: 4, gap: 4 },
+  voiceOption: { flex: 1, minHeight: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  voiceOptionOn: { backgroundColor: palette.key },
+  voiceOptionDisabled: { opacity: 0.55 },
+  voiceOptionText: { color: palette.muted, fontFamily, fontSize: 15, fontWeight: '600' },
+  voiceOptionTextOn: { color: palette.surface },
+  voiceErrorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   helper: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18 },
   helperTight: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18, marginTop: 3 },
   saved: { color: palette.success, fontFamily, fontSize: 12, fontWeight: '600' },
