@@ -43,11 +43,11 @@ const roles = new Set<LiveRole>(['visitor', 'nugo', 'user']);
 const commandTypes = new Set<LiveCommandType>(['takeover', 'say', 'end']);
 
 export function mapLiveMessage(id: string, data: Record<string, unknown>): LiveMessage | null {
-  const role = data.role;
-  if (typeof role !== 'string' || !roles.has(role as LiveRole)) return null;
+  const speaker = data.speaker;
+  if (typeof speaker !== 'string' || !roles.has(speaker as LiveRole)) return null;
   if (typeof data.text !== 'string' || !data.text.trim()) return null;
   const seq = typeof data.seq === 'number' ? data.seq : Number.MAX_SAFE_INTEGER;
-  return { id, seq, role: role as LiveRole, text: data.text };
+  return { id, seq, role: speaker as LiveRole, text: data.text };
 }
 
 export function mapLiveCommand(id: string, data: Record<string, unknown>): LiveCommandView | null {
@@ -66,11 +66,11 @@ export function deriveLiveSession(id: string, status: string, messages: LiveMess
   const takeover = latest('takeover');
   const end = latest('end');
   if (status === 'ended' || status === 'closed' || end?.status === 'done') return null;
-  const inputEnabled = status === 'user_handling' && takeover?.status === 'done';
+  const inputEnabled = status === 'user_handling' && end?.status !== 'pending';
   let phase: LivePhase = 'ai';
   if (end?.status === 'pending') phase = 'ending';
   else if (inputEnabled) phase = 'direct';
-  else if (takeover?.status === 'pending') phase = 'switching';
+  else if (takeover && takeover.status !== 'failed') phase = 'switching';
   return {
     id,
     status,
@@ -175,13 +175,28 @@ export function subscribeLiveSession(
   };
 }
 
-export async function sendLiveCommand(
-  sessionId: string,
-  command: { type: 'takeover' } | { type: 'end' } | { type: 'say'; text: string },
-) {
-  const payload = command.type === 'say'
-    ? { type: 'say' as const, text: command.text, endAfter: false, createdAt: serverTimestamp() }
-    : { type: command.type, createdAt: serverTimestamp() };
-  const ref = await addDoc(collection(getFirebaseDb(), 'sessions', sessionId, 'commands'), payload);
+export type LiveCommandRequest =
+  | { type: 'takeover' }
+  | { type: 'end' }
+  | { type: 'say'; text: string; textSource: 'preset' | 'custom' };
+
+export function liveCommandFields(command: LiveCommandRequest) {
+  if (command.type === 'say') {
+    return {
+      type: 'say' as const,
+      text: command.text,
+      textSource: command.textSource,
+      endAfter: false as const,
+      status: 'pending' as const,
+    };
+  }
+  return { type: command.type, status: 'pending' as const };
+}
+
+export async function sendLiveCommand(sessionId: string, command: LiveCommandRequest) {
+  const ref = await addDoc(collection(getFirebaseDb(), 'sessions', sessionId, 'commands'), {
+    ...liveCommandFields(command),
+    createdAt: serverTimestamp(),
+  });
   return ref.id;
 }

@@ -101,17 +101,41 @@ service cloud.firestore {
       }
 
       match /commands/{commandId} {
+        function sessionOpen() {
+          return exists(/databases/$(database)/documents/sessions/$(sessionId))
+            && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status is string
+            && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status != 'ended'
+            && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status != 'closed';
+        }
+
+        function userHandling() {
+          return get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'user_handling';
+        }
+
+        function pendingCommand() {
+          return request.resource.data.status == 'pending'
+            && request.resource.data.createdAt is timestamp
+            && !request.resource.data.keys().hasAny(['processedAt', 'errorCode', 'error']);
+        }
+
         allow read: if isTeam();
         allow create: if isTeam()
-          && request.resource.data.createdAt is timestamp
+          && sessionOpen()
+          && pendingCommand()
           && (
-            (request.resource.data.keys().hasOnly(['type', 'text', 'endAfter', 'createdAt'])
+            (userHandling()
+              && request.resource.data.keys().hasOnly(['type', 'text', 'textSource', 'endAfter', 'status', 'createdAt'])
               && request.resource.data.type == 'say'
               && request.resource.data.text is string
               && request.resource.data.text.size() > 0
+              && request.resource.data.textSource in ['preset', 'custom']
               && request.resource.data.endAfter == false)
-            || (request.resource.data.keys().hasOnly(['type', 'createdAt'])
-              && request.resource.data.type in ['takeover', 'end'])
+            || (!userHandling()
+              && request.resource.data.keys().hasOnly(['type', 'status', 'createdAt'])
+              && request.resource.data.type == 'takeover')
+            || (userHandling()
+              && request.resource.data.keys().hasOnly(['type', 'status', 'createdAt'])
+              && request.resource.data.type == 'end')
           );
         allow update, delete: if false;
       }

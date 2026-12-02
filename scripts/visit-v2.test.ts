@@ -2,7 +2,7 @@ import { Timestamp } from 'firebase/firestore';
 
 import { displayNugoReply } from '../src/lib/visitCopy';
 import { visitTitles } from '../src/lib/visits';
-import { deriveLiveSession, mapLiveCommand, mapLiveMessage } from '../src/services/liveSession';
+import { deriveLiveSession, liveCommandFields, mapLiveCommand, mapLiveMessage } from '../src/services/liveSession';
 import { mapVisitDocument } from '../src/services/visits';
 
 function assert(condition: unknown, message: string) {
@@ -85,17 +85,85 @@ assert(visitTitles[unclear!.type] === '유형 확인 필요', 'unclear label');
 assert(unclear?.status === 'action_required', 'unclear status');
 assert(unclear?.riskLevel !== 'threat', 'unclear is not threat');
 
+const piMessages = [
+  mapLiveMessage('0001', { text: '누구세요?', seq: 1, speaker: 'nugo', source: 'tts_fixed' }),
+  mapLiveMessage('0002', { text: '도시가스 안전점검 나왔습니다', seq: 2, speaker: 'visitor', source: 'stt' }),
+  mapLiveMessage('0003', { text: '아, 잠시만 기다려 주세요.', seq: 3, speaker: 'nugo', source: 'tts_fixed' }),
+  mapLiveMessage('0004', { text: '네 기다릴게요', seq: 4, speaker: 'visitor', source: 'stt' }),
+  mapLiveMessage('0005', { text: '잠시만요', seq: 5, speaker: 'user', source: 'user_preset', commandId: 'bd65a1a9-8c0c-4c97-9c2e-73473ad978b7' }),
+].filter((item) => item !== null);
+assert(piMessages.map((item) => `${item.seq}:${item.role}`).join(',') === '1:nugo,2:visitor,3:nugo,4:visitor,5:user', 'speaker order');
+assert(piMessages.filter((item) => item.role === 'visitor').length === 2, 'visitor bubbles');
+assert(piMessages.filter((item) => item.role === 'user').length === 1, 'user bubble');
+assert(mapLiveMessage('role-only', { seq: 1, role: 'visitor', text: '안녕' }) === null, 'role is not speaker');
+
+const resumed = deriveLiveSession('s_20261202_233237_y5b5', 'user_handling', piMessages, [
+  mapLiveCommand('5d61a3b3-2412-4585-80c1-022840ce9a20', { type: 'takeover', status: 'done', error: null, errorCode: null })!,
+]);
+assert(resumed?.inputEnabled === true, 'refresh keeps input');
+assert(resumed?.messages.some((item) => item.role === 'visitor' && item.text === '도시가스 안전점검 나왔습니다') === true, 'visitor remains');
+assert(resumed?.messages.some((item) => item.role === 'user' && item.text === '잠시만요') === true, 'user remains');
+const endedSample = deriveLiveSession('s_20261202_233237_y5b5', 'ended', piMessages, [
+  mapLiveCommand('27fbb595-6540-439a-908f-44748c582a26', { type: 'end', status: 'done' })!,
+]);
+assert(endedSample === null, 'ended sample hides chat');
+assert(JSON.stringify(liveCommandFields({ type: 'takeover' })) === JSON.stringify({ type: 'takeover', status: 'pending' }), 'takeover payload');
+assert(JSON.stringify(liveCommandFields({ type: 'end' })) === JSON.stringify({ type: 'end', status: 'pending' }), 'end payload');
+assert(
+  JSON.stringify(liveCommandFields({ type: 'say', text: '잠시만요', textSource: 'preset' })) ===
+    JSON.stringify({ type: 'say', text: '잠시만요', textSource: 'preset', endAfter: false, status: 'pending' }),
+  'preset say payload',
+);
+assert(
+  JSON.stringify(liveCommandFields({ type: 'say', text: '직접 입력', textSource: 'custom' })) ===
+    JSON.stringify({ type: 'say', text: '직접 입력', textSource: 'custom', endAfter: false, status: 'pending' }),
+  'custom say payload',
+);
+
+const visit = mapVisitDocument('godOufaHciv387Fgy2uT', {
+  userResponded: true,
+  transcript: [
+    { text: '누구세요?', speaker: 'nugo' },
+    { text: '도시가스 안전점검 나왔습니다', speaker: 'visitor' },
+    { text: '아, 잠시만 기다려 주세요.', speaker: 'nugo' },
+    { text: '네 기다릴게요', speaker: 'visitor' },
+    { text: '잠시만요', speaker: 'user' },
+  ],
+  handledBy: 'user',
+  recipientMatched: false,
+  durationSec: 52.4,
+  requiresAction: true,
+  createdAt: '2026-12-02T14:33:29.951000+00:00',
+  summary: '도시가스 안전점검 나왔습니다 / 사용자 직접 응대',
+  type: 'inspection',
+  voiceGender: 'male',
+  category: 'reservation_service',
+  retryCount: 0,
+  interventionRequested: true,
+  sessionId: 's_20261202_233237_y5b5',
+  purposeText: '도시가스 안전점검 나왔습니다',
+  homeStatus: 'home',
+});
+assert(visit?.type === 'inspection', 'sample inspection');
+assert(visitTitles[visit!.type] === '점검 방문', 'sample label');
+assert(visit?.visitorTranscript === '도시가스 안전점검 나왔습니다', 'sample visitor');
+assert(visit?.aiResponse === '누구세요?\n아, 잠시만 기다려 주세요.', 'sample nugo speech');
+assert(visit?.userWasHome === true, 'sample home');
+assert(visit?.media.uri === null, 'sample has no photo');
+assert(visit?.media.durationSeconds === 52.4, 'sample duration');
+assert(visit?.summary === '도시가스 안전점검 나왔습니다 / 사용자 직접 응대', 'sample summary');
+
 const messages = [
-  mapLiveMessage('b', { seq: 2, role: 'nugo', text: '안내' }),
-  mapLiveMessage('a', { seq: 1, role: 'visitor', text: '안녕' }),
-  mapLiveMessage('c', { seq: 3, role: 'user', text: '네' }),
+  mapLiveMessage('b', { seq: 2, speaker: 'nugo', text: '안내' }),
+  mapLiveMessage('a', { seq: 1, speaker: 'visitor', text: '안녕' }),
+  mapLiveMessage('c', { seq: 3, speaker: 'user', text: '네' }),
 ].filter((item) => item !== null);
 const waiting = deriveLiveSession('s', 'ai_handling', messages, [mapLiveCommand('t', { type: 'takeover' })!]);
 assert(waiting?.phase === 'switching', 'takeover pending');
 assert(waiting?.inputEnabled === false, 'input locked');
 assert(waiting?.messages.map((item) => item.seq).join(',') === '1,2,3', 'seq order');
-const direct = deriveLiveSession('s', 'user_handling', messages, [mapLiveCommand('t', { type: 'takeover', status: 'done' })!]);
-assert(direct?.inputEnabled === true, 'input enabled');
+const direct = deriveLiveSession('s', 'user_handling', messages, []);
+assert(direct?.inputEnabled === true, 'input enabled from session status');
 assert(direct?.messages.some((item) => item.role === 'visitor') === true, 'visitor remains');
 const ended = deriveLiveSession('s', 'user_handling', messages, [
   mapLiveCommand('t', { type: 'takeover', status: 'done' })!,

@@ -31,7 +31,7 @@ export function LiveAssist({ session }: { session: LiveSession }) {
   const latest = [...session.commands].reverse().find((item) => item.status !== 'done') ?? [...session.commands].reverse()[0];
   const notice = sendError ?? phraseNote ?? commandNotice(latest);
 
-  const send = async (command: { type: 'takeover' } | { type: 'end' } | { type: 'say'; text: string }) => {
+  const send = async (command: { type: 'takeover' } | { type: 'end' } | { type: 'say'; text: string; textSource: 'preset' | 'custom' }) => {
     setSending(true);
     setSendError(null);
     try {
@@ -78,7 +78,7 @@ export function LiveAssist({ session }: { session: LiveSession }) {
           <Pressable
             accessibilityRole="button"
             disabled={sending || draft.trim().length === 0}
-            onPress={() => void send({ type: 'say', text: draft.trim() })}
+            onPress={() => void send({ type: 'say', text: draft.trim(), textSource: 'custom' })}
             style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
             <Text style={styles.primaryText}>전송</Text>
           </Pressable>
@@ -110,7 +110,7 @@ export function LiveAssist({ session }: { session: LiveSession }) {
                     value={phrase}
                   />
                 ) : (
-                  <Pressable accessibilityRole="button" disabled={sending || phrase.trim().length === 0} key={`send-${index}`} onPress={() => void send({ type: 'say', text: phrase.trim() })} style={styles.phrase}>
+                  <Pressable accessibilityRole="button" disabled={sending || phrase.trim().length === 0} key={`send-${index}`} onPress={() => void send({ type: 'say', text: phrase.trim(), textSource: 'preset' })} style={styles.phrase}>
                     <Text style={styles.phraseText}>{phrase}</Text>
                   </Pressable>
                 ),
