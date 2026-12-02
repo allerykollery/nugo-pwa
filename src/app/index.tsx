@@ -47,7 +47,16 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>최근 방문</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>최근 방문</Text>
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={8}
+            onPress={() => router.push('/visits')}
+            style={({ pressed }) => [styles.viewAllLink, pressed && styles.pressed]}>
+            <Text style={styles.viewAllText}>전체 보기 ›</Text>
+          </Pressable>
+        </View>
         <Card style={styles.recentCard}>
           {latestVisit ? (
             <RecentVisit onPress={() => openVisit(latestVisit.id)} visit={latestVisit} />
@@ -55,12 +64,6 @@ export default function HomeScreen() {
             <Text style={styles.empty}>{recentMessage}</Text>
           )}
         </Card>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/visits')}
-          style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}>
-          <Text style={styles.historyButtonText}>방문 기록 보기</Text>
-        </Pressable>
       </View>
 
       <View style={styles.section}>
@@ -96,6 +99,12 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   section: { gap: 10 },
+  sectionHeader: {
+    minHeight: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   sectionTitle: { color: palette.ink, fontFamily, fontSize: 18, fontWeight: '700', paddingHorizontal: 4 },
   statusCard: { gap: 14 },
   awayCopy: {
@@ -108,14 +117,8 @@ const styles = StyleSheet.create({
   },
   recentCard: { gap: 8 },
   empty: { color: palette.muted, fontFamily, fontSize: 14, fontWeight: '500', paddingVertical: 12 },
-  historyButton: {
-    minHeight: 50,
-    borderRadius: 16,
-    backgroundColor: palette.key,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  historyButtonText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
+  viewAllLink: { minHeight: 24, justifyContent: 'center', paddingHorizontal: 4 },
+  viewAllText: { color: palette.key, fontFamily, fontSize: 13, fontWeight: '600' },
   previewHold: { height: 180, borderRadius: 18, backgroundColor: '#151B2D' },
   pressed: { opacity: 0.7 },
 });
