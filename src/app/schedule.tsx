@@ -6,7 +6,7 @@ import { LineIcon } from '@/components/LineIcon';
 import { TimeWheel } from '@/components/TimeWheel';
 import { Card, Screen } from '@/components/ui';
 import { fontFamily, palette } from '@/constants/design';
-import { daysInMonth, formatKoreanDay, parseSeoulSlot, seoulClockToHm, seoulHm, seoulHmToClock, seoulToday, seoulWeekdayIndex, seoulYmd, type SeoulClock, type SeoulPeriod } from '@/lib/seoulTime';
+import { daysInMonth, parseSeoulSlot, seoulClockToHm, seoulHm, seoulHmToClock, seoulToday, seoulWeekdayIndex, seoulYmd, type SeoulClock, type SeoulPeriod } from '@/lib/seoulTime';
 import { useAppState } from '@/state/AppState';
 import {
   removeSchedule,
@@ -207,10 +207,10 @@ function TimeSelect({
       <View style={styles.timeControls}>
         <PeriodSelect value={value.period} onChange={(period) => onChange({ ...value, period })} />
         <View style={styles.wheelSlot}>
-          <TimeWheel label="시" values={HOURS} value={value.hour} onChange={(hour) => onChange({ ...value, hour })} />
+          <TimeWheel format={(hour) => `${hour}시`} label="시" values={HOURS} value={value.hour} onChange={(hour) => onChange({ ...value, hour })} />
         </View>
         <View style={styles.wheelSlot}>
-          <TimeWheel format={(minute) => String(minute).padStart(2, '0')} label="분" values={minutes} value={value.minute} onChange={(minute) => onChange({ ...value, minute })} />
+          <TimeWheel format={(minute) => `${String(minute).padStart(2, '0')}분`} label="분" values={minutes} value={value.minute} onChange={(minute) => onChange({ ...value, minute })} />
         </View>
       </View>
     </View>
@@ -317,12 +317,12 @@ function ScheduleEditor({
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, { width: '100%', maxWidth: Math.min(390, width - 36), maxHeight: height - 36 }]}>
+        <View style={[styles.sheet, { width: Math.min(362, Math.max(0, width - 28)), maxHeight: height - 28 }]}>
           <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>{schedule ? '일정 수정' : '일정 추가'}</Text>
             <Pressable accessibilityLabel="닫기" onPress={onClose} style={styles.monthButton}>
               <LineIcon color={palette.key} name="close" size={18} />
             </Pressable>
-            <Text style={styles.sheetTitle}>{schedule ? '일정 수정' : '일정 추가'}</Text>
           </View>
           <ScrollView contentContainerStyle={styles.form} style={{ maxHeight: Math.max(180, height - 140) }}>
             <Text style={styles.fieldLabel}>방문 유형</Text>
@@ -339,9 +339,9 @@ function ScheduleEditor({
             <Text style={styles.fieldLabel}>일정 이름</Text>
             <KoreanTextInput accessibilityLabel="일정 이름" onChangeText={changeTitle} placeholder="친구 방문" value={title} />
             {nameError ? <Text style={styles.error}>{nameError}</Text> : null}
-            <Text style={styles.fieldLabel}>방문 날짜</Text>
-            <View accessibilityLabel="방문 날짜" pointerEvents="none" style={styles.readOnlyDate}>
-              <Text style={styles.readOnlyDateText}>{formatKoreanDay(date)}</Text>
+            <View accessibilityLabel="방문 날짜" pointerEvents="none" style={styles.dateRow}>
+              <Text style={[styles.fieldLabel, styles.inlineFieldLabel]}>방문 날짜</Text>
+              <Text style={styles.dateText}>{formatScheduleDay(date)}</Text>
             </View>
             <Text style={styles.fieldLabel}>예정 시간</Text>
             <View style={styles.timeStack}>
@@ -404,27 +404,28 @@ const styles = StyleSheet.create({
   empty: { color: palette.muted, fontFamily, fontSize: 14, fontWeight: '500' },
   error: { color: palette.danger, fontFamily, fontSize: 12, fontWeight: '600' },
   saved: { color: palette.success, fontFamily, fontSize: 12, fontWeight: '600' },
-  item: { backgroundColor: palette.surface, borderRadius: 18, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  item: { backgroundColor: palette.surface, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 12 },
   itemBody: { flex: 1, gap: 3 },
-  itemTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
-  itemTime: { color: palette.key, fontFamily, fontSize: 13, fontWeight: '700' },
-  itemType: { color: palette.muted, fontFamily, fontSize: 11, fontWeight: '600' },
+  itemTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '800' },
+  itemTime: { color: '#59637A', fontFamily, fontSize: 13, fontWeight: '600' },
+  itemType: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
   add: { minHeight: 50, borderRadius: 16, backgroundColor: palette.key, alignItems: 'center', justifyContent: 'center' },
   addText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.72 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(22, 28, 46, 0.46)', alignItems: 'center', justifyContent: 'center', padding: 18 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(22, 28, 46, 0.46)', alignItems: 'center', justifyContent: 'center', paddingVertical: 14 },
   sheet: { backgroundColor: palette.surface, borderRadius: 28, overflow: 'hidden' },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 16, paddingBottom: 12 },
   sheetTitle: { color: palette.ink, fontFamily, fontSize: 20, fontWeight: '800' },
   form: { paddingHorizontal: 18, paddingBottom: 22, gap: 8 },
-  fieldLabel: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600', marginTop: 6 },
+  fieldLabel: { color: '#687186', fontFamily, fontSize: 12, fontWeight: '700', marginTop: 6 },
+  inlineFieldLabel: { marginTop: 0 },
   types: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   type: { minHeight: 36, borderRadius: 999, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.soft },
   typeOn: { backgroundColor: palette.key },
   typeText: { color: palette.ink, fontFamily, fontSize: 13, fontWeight: '700' },
   typeTextOn: { color: palette.surface },
-  readOnlyDate: { minHeight: 48, borderRadius: 14, backgroundColor: palette.soft, justifyContent: 'center', paddingHorizontal: 14 },
-  readOnlyDateText: { color: palette.muted, fontFamily, fontSize: 15, fontWeight: '600' },
+  dateRow: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4 },
+  dateText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '600' },
   timeStack: { gap: 12 },
   timeBlock: { gap: 6 },
   timeSide: { color: palette.ink, fontFamily, fontSize: 13, fontWeight: '700' },

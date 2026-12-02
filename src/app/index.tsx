@@ -22,15 +22,12 @@ export default function HomeScreen() {
   return (
     <Screen>
       <View style={styles.brand}>
-        <View style={styles.logoPlate}>
-          <Image
-            accessibilityLabel="NUGO 로고"
-            resizeMode="contain"
-            source={require('../../assets/images/nugo-logo.png')}
-            style={styles.logo}
-          />
-        </View>
-        <Text style={styles.wordmark}>NUGO</Text>
+        <Image
+          accessibilityLabel="NUGO 로고"
+          resizeMode="contain"
+          source={require('../../assets/images/nugo-symbol.png')}
+          style={styles.logo}
+        />
       </View>
 
       <View style={styles.section}>
@@ -79,25 +76,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  brand: { alignItems: 'center', gap: 2, paddingTop: 8, paddingBottom: 2 },
-  logoPlate: {
-    width: 76,
-    height: 76,
-    borderRadius: 24,
-    backgroundColor: palette.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 10px 18px rgba(28, 35, 51, 0.05)',
-  },
-  logo: { width: 62, height: 62 },
-  wordmark: {
-    color: palette.key,
-    fontFamily,
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-    marginTop: 8,
-  },
+  brand: { alignItems: 'center', paddingTop: 2 },
+  logo: { width: 86, height: 86 },
   section: { gap: 10 },
   sectionHeader: {
     minHeight: 24,
