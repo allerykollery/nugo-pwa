@@ -18,10 +18,11 @@ export function KoreanTextInput({
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const focused = useRef(false);
+  const composing = useRef(false);
 
   useEffect(() => {
     const node = ref.current;
-    if (!node || focused.current || node.value === value) return;
+    if (!node || focused.current || composing.current || document.activeElement === node || node.value === value) return;
     node.value = value;
   }, [value]);
 
@@ -36,9 +37,20 @@ export function KoreanTextInput({
         lang="ko"
         onBlur={() => {
           focused.current = false;
+          composing.current = false;
           onChangeText(ref.current?.value ?? '');
         }}
         onChange={(event) => onChangeText(event.currentTarget.value)}
+        onCompositionEnd={(event) => {
+          composing.current = false;
+          onChangeText(event.currentTarget.value);
+        }}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionUpdate={() => {
+          composing.current = true;
+        }}
         onFocus={() => {
           focused.current = true;
         }}

@@ -25,7 +25,9 @@ export default function RootLayout() {
           tabBar={(props) => <NugoTabBar {...props} />}>
           <Tabs.Screen name="index" options={{ title: '홈' }} />
           <Tabs.Screen name="visits" options={{ title: '방문 기록' }} />
+          <Tabs.Screen name="schedule" options={{ title: '방문 일정' }} />
           <Tabs.Screen name="settings" options={{ title: '설정' }} />
+          <Tabs.Screen name="monitor" options={{ href: null }} />
           <Tabs.Screen name="visit/[id]" options={{ href: null }} />
         </Tabs>
         <EventBanner />

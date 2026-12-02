@@ -11,11 +11,13 @@ type NugoTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBa
 const items = [
   { name: 'index', label: '홈', icon: 'home' },
   { name: 'visits', label: '방문 기록', icon: 'visits' },
+  { name: 'schedule', label: '방문 일정', icon: 'schedule' },
   { name: 'settings', label: '설정', icon: 'settings' },
 ] as const;
 
 export function NugoTabBar({ state, navigation }: NugoTabBarProps) {
   const insets = useSafeAreaInsets();
+  if (state.routes[state.index]?.name === 'monitor') return null;
 
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -69,7 +71,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   item: {
-    minWidth: 92,
+    flex: 1,
+    minWidth: 0,
     minHeight: 52,
     borderRadius: 18,
     alignItems: 'center',
