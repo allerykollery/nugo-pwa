@@ -7,7 +7,6 @@ import {
   formatClock,
   formatVisitTime,
   historyBadge,
-  presenceCopy,
   visitEmoji,
   visitTitles,
   type BadgeTone,
@@ -95,7 +94,6 @@ export function RecentVisit({ visit, onPress }: { visit: Visit; onPress: () => v
         <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
         <Text style={styles.meta}>{formatVisitTime(visit.createdAt, true)}</Text>
         <StatusBadge label={badge.label} tone={badge.tone} />
-        {typeof visit.userWasHome === 'boolean' ? <PresenceLine wasHome={visit.userWasHome} /> : null}
       </View>
     </Pressable>
   );
@@ -125,15 +123,6 @@ export function HistoryVisit({ visit, onPress }: { visit: Visit; onPress: () => 
         <StatusBadge label={badge.label} tone={badge.tone} />
       </View>
     </Pressable>
-  );
-}
-
-function PresenceLine({ wasHome }: { wasHome: boolean }) {
-  return (
-    <View style={styles.presence}>
-      <Text style={styles.presenceEmoji}>{wasHome ? '🏠' : '🚶'}</Text>
-      <Text style={styles.presenceText}>{presenceCopy(wasHome)}</Text>
-    </View>
   );
 }
 
@@ -190,8 +179,5 @@ const styles = StyleSheet.create({
   recentBody: { flex: 1, gap: 4 },
   itemTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
   meta: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '500' },
-  presence: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  presenceEmoji: { fontFamily: emojiFont, fontSize: 13, backgroundColor: 'transparent' },
-  presenceText: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500' },
   pressed: { opacity: 0.72 },
 });
