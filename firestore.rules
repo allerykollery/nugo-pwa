@@ -84,5 +84,61 @@ service cloud.firestore {
         && request.resource.data.endAt > request.resource.data.startAt
         && request.resource.data.updatedAt is timestamp;
     }
+
+    // 실시간 응대. 브라우저는 명령을 만들기만 한다.
+    match /live/current {
+      allow read: if isTeam();
+      allow write: if false;
+    }
+
+    match /sessions/{sessionId} {
+      allow read: if isTeam();
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isTeam();
+        allow write: if false;
+      }
+
+      match /commands/{commandId} {
+        function isLiveSession() {
+          return exists(/databases/$(database)/documents/live/current)
+            && get(/databases/$(database)/documents/live/current).data.sessionId == sessionId;
+        }
+
+        function sessionStatus() {
+          return get(/databases/$(database)/documents/sessions/$(sessionId)).data.status;
+        }
+
+        function pendingCommand() {
+          return request.resource.data.status == 'pending'
+            && request.resource.data.createdAt == request.time
+            && !request.resource.data.keys().hasAny(['processedAt', 'errorCode', 'error']);
+        }
+
+        allow read: if isTeam();
+        allow create: if isTeam()
+          && exists(/databases/$(database)/documents/sessions/$(sessionId))
+          && isLiveSession()
+          && sessionStatus() is string
+          && pendingCommand()
+          && (
+            (sessionStatus() in ['ai_handling', 'awaiting_user']
+              && request.resource.data.keys().hasOnly(['type', 'status', 'createdAt'])
+              && request.resource.data.type == 'takeover')
+            || (sessionStatus() == 'user_handling'
+              && request.resource.data.keys().hasOnly(['type', 'text', 'textSource', 'endAfter', 'status', 'createdAt'])
+              && request.resource.data.type == 'say'
+              && request.resource.data.text is string
+              && request.resource.data.text.size() > 0
+              && request.resource.data.textSource in ['preset', 'custom']
+              && request.resource.data.endAfter == false)
+            || (sessionStatus() == 'user_handling'
+              && request.resource.data.keys().hasOnly(['type', 'status', 'createdAt'])
+              && request.resource.data.type == 'end')
+          );
+        allow update, delete: if false;
+      }
+    }
   }
 }

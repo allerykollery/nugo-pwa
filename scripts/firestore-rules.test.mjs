@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteField, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, getDocs, Timestamp } from 'firebase/firestore';
+import { deleteField, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 const TEAM = 'rladbstjrladbstj@naver.com';
 const OTHER = 'other@example.com';
@@ -94,6 +94,76 @@ await check('team lists schedules', getDocs(monthQuery(team())), false);
 await check('team updates schedule', setDoc(doc(team(), 'visit_schedules/ok'), { title: '수정된 점검' }, { merge: true }), false);
 await check('other deletes schedule', deleteDoc(doc(other(), 'visit_schedules/ok')), true);
 await check('team deletes schedule', deleteDoc(doc(team(), 'visit_schedules/ok')), false);
+
+const sayPreset = () => ({ type: 'say', text: '잠시만요', textSource: 'preset', endAfter: false, status: 'pending', createdAt: serverTimestamp() });
+const sayCustom = () => ({ type: 'say', text: '직접 입력한 말', textSource: 'custom', endAfter: false, status: 'pending', createdAt: serverTimestamp() });
+const takeover = () => ({ type: 'takeover', status: 'pending', createdAt: serverTimestamp() });
+const endCommand = () => ({ type: 'end', status: 'pending', createdAt: serverTimestamp() });
+
+async function setCurrent(sessionId) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'live/current'), { sessionId });
+  });
+}
+
+await testEnv.withSecurityRulesDisabled(async (context) => {
+  const db = context.firestore();
+  await setDoc(doc(db, 'live/current'), { sessionId: 's1' });
+  await setDoc(doc(db, 'sessions/s1'), { status: 'ai_handling', sessionId: 's1' });
+  await setDoc(doc(db, 'sessions/s1/messages/0002'), { seq: 2, speaker: 'visitor', text: '도시가스 안전점검 나왔습니다' });
+  await setDoc(doc(db, 'sessions/awaiting'), { status: 'awaiting_user', sessionId: 'awaiting' });
+  await setDoc(doc(db, 'sessions/handling'), { status: 'user_handling', sessionId: 'handling' });
+  await setDoc(doc(db, 'sessions/s_20261202_233237_y5b5'), { status: 'ended', sessionId: 's_20261202_233237_y5b5', endReason: 'user_ended' });
+  await setDoc(doc(db, 'sessions/handling/commands/bd65a1a9-8c0c-4c97-9c2e-73473ad978b7'), {
+    type: 'say',
+    text: '잠시만요',
+    textSource: 'preset',
+    endAfter: false,
+    status: 'done',
+    error: null,
+    errorCode: null,
+    createdAt: Timestamp.fromDate(new Date('2026-12-02T14:33:17.647Z')),
+    processedAt: Timestamp.fromDate(new Date('2026-12-02T14:33:20.555Z')),
+  });
+});
+await check('guest reads live', getDoc(doc(guest(), 'live/current')), true);
+await check('team reads live', getDoc(doc(team(), 'live/current')), false);
+await check('team writes live', setDoc(doc(team(), 'live/current'), { sessionId: 's2' }), true);
+await check('team reads session', getDoc(doc(team(), 'sessions/s1')), false);
+await check('team writes session', setDoc(doc(team(), 'sessions/s1'), { status: 'user_handling' }), true);
+await check('team reads message', getDoc(doc(team(), 'sessions/s1/messages/0002')), false);
+await check('team writes message', setDoc(doc(team(), 'sessions/s1/messages/0005'), { seq: 5, speaker: 'user', text: '잠시만요' }), true);
+await check('team reads pi command result', getDoc(doc(team(), 'sessions/handling/commands/bd65a1a9-8c0c-4c97-9c2e-73473ad978b7')), false);
+
+await setCurrent('s1');
+await check('team creates takeover during ai_handling', setDoc(doc(team(), 'sessions/s1/commands/take-ai'), takeover()), false);
+await check('team rejects takeover without server time', setDoc(doc(team(), 'sessions/s1/commands/take-clock'), { type: 'takeover', status: 'pending', createdAt: Timestamp.now() }), true);
+await check('team rejects say during ai_handling', setDoc(doc(team(), 'sessions/s1/commands/say-ai'), sayPreset()), true);
+await check('team rejects end during ai_handling', setDoc(doc(team(), 'sessions/s1/commands/end-ai'), endCommand()), true);
+
+await setCurrent('awaiting');
+await check('team creates takeover during awaiting_user', setDoc(doc(team(), 'sessions/awaiting/commands/take-wait'), takeover()), false);
+await check('team rejects say during awaiting_user', setDoc(doc(team(), 'sessions/awaiting/commands/say-wait'), sayPreset()), true);
+await check('team rejects end during awaiting_user', setDoc(doc(team(), 'sessions/awaiting/commands/end-wait'), endCommand()), true);
+
+await setCurrent('handling');
+await check('guest creates command', setDoc(doc(guest(), 'sessions/handling/commands/guest'), endCommand()), true);
+await check('team creates preset say while handling', setDoc(doc(team(), 'sessions/handling/commands/say-preset'), sayPreset()), false);
+await check('team creates custom say while handling', setDoc(doc(team(), 'sessions/handling/commands/say-custom'), sayCustom()), false);
+await check('team creates end while handling', setDoc(doc(team(), 'sessions/handling/commands/end'), endCommand()), false);
+await check('team rejects say without server time', setDoc(doc(team(), 'sessions/handling/commands/say-clock'), { ...sayPreset(), createdAt: Timestamp.fromDate(new Date('2026-12-02T14:33:17.647Z')) }), true);
+await check('team rejects say without pending', setDoc(doc(team(), 'sessions/handling/commands/say-done'), { ...sayPreset(), status: 'done' }), true);
+await check('team rejects say with processedAt', setDoc(doc(team(), 'sessions/handling/commands/say-processed'), { ...sayPreset(), processedAt: serverTimestamp() }), true);
+await check('team rejects say with error', setDoc(doc(team(), 'sessions/handling/commands/say-error'), { ...sayPreset(), error: null, errorCode: null }), true);
+await check('team rejects ending say', setDoc(doc(team(), 'sessions/handling/commands/ending'), { ...sayPreset(), endAfter: true }), true);
+await check('team rejects takeover while handling', setDoc(doc(team(), 'sessions/handling/commands/take-again'), takeover()), true);
+await check('team rejects command for previous ai session', setDoc(doc(team(), 'sessions/s1/commands/take-stale'), takeover()), true);
+await check('team rejects command for ended session', setDoc(doc(team(), 'sessions/s_20261202_233237_y5b5/commands/say-ended'), sayPreset()), true);
+await check('team updates command result', setDoc(doc(team(), 'sessions/handling/commands/say-preset'), { status: 'done', processedAt: serverTimestamp() }, { merge: true }), true);
+
+await setCurrent('s_next');
+await check('team rejects say after session changes', setDoc(doc(team(), 'sessions/handling/commands/say-after'), sayPreset()), true);
+await check('team rejects end after session changes', setDoc(doc(team(), 'sessions/handling/commands/end-after'), endCommand()), true);
 
 await check('guest reads visit', getDoc(doc(guest(), 'visits/sample')), false);
 await check('guest writes visit', setDoc(doc(guest(), 'visits/sample'), { result: '변경' }, { merge: true }), true);

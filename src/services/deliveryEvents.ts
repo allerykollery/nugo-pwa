@@ -33,8 +33,11 @@ function afterPhotoStorageRef(afterPhoto: string | null, storagePaths: unknown) 
 }
 
 function toIso(value: unknown) {
-  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) return null;
-  return new Date(value).toISOString();
+  if (typeof value !== 'string') return null;
+  const zoned = /(?:Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`;
+  const time = Date.parse(zoned);
+  if (Number.isNaN(time)) return null;
+  return new Date(time).toISOString();
 }
 
 export function isVisibleDeliveryEvent(event: DeliveryEvent) {

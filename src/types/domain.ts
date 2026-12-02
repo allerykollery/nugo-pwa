@@ -1,4 +1,4 @@
-export type VisitType = 'registered_mail' | 'delivery' | 'delivery_food' | 'guest' | 'unknown';
+export type VisitType = 'registered_mail' | 'delivery' | 'delivery_food' | 'guest' | 'inspection' | 'unconfirmed' | 'unknown';
 
 export type VisitStatus = 'completed' | 'action_required' | 'declined';
 export type VisitRiskLevel = 'normal' | 'unusual' | 'threat';
@@ -31,6 +31,7 @@ export interface Visit {
   recipientName: string | null;
   recipientMatched: boolean;
   aiResponse: string;
+  speechRecorded?: boolean;
   summary: string;
   requiresAction: boolean;
   createdAt: string;

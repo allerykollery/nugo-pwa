@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { KoreanTextInput } from '@/components/KoreanTextInput';
 import { LineIcon } from '@/components/LineIcon';
@@ -220,6 +220,7 @@ function ScheduleEditor({
   onClose: () => void;
   onSaved: (date: string) => void;
 }) {
+  const { height, width } = useWindowDimensions();
   const date = schedule ? seoulYmd(new Date(schedule.startAt)) : initialDate;
   const [title, setTitle] = useState(schedule?.title ?? '');
   const titleRef = useRef(title);
@@ -283,14 +284,14 @@ function ScheduleEditor({
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { width: '100%', maxWidth: Math.min(390, width - 36), maxHeight: height - 36 }]}>
           <View style={styles.sheetHeader}>
             <Pressable accessibilityLabel="닫기" onPress={onClose} style={styles.monthButton}>
               <LineIcon color={palette.key} name="close" size={18} />
             </Pressable>
             <Text style={styles.sheetTitle}>{schedule ? '일정 수정' : '일정 추가'}</Text>
           </View>
-          <ScrollView contentContainerStyle={styles.form}>
+          <ScrollView contentContainerStyle={styles.form} style={{ maxHeight: Math.max(180, height - 140) }}>
             <Text style={styles.fieldLabel}>방문 유형</Text>
             <View style={styles.types}>
               {SCHEDULE_TYPES.map((option) => {
@@ -376,8 +377,8 @@ const styles = StyleSheet.create({
   add: { minHeight: 50, borderRadius: 16, backgroundColor: palette.key, alignItems: 'center', justifyContent: 'center' },
   addText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.72 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(22, 28, 46, 0.46)', justifyContent: 'center', padding: 18 },
-  sheet: { maxHeight: '88%', backgroundColor: palette.surface, borderRadius: 28, overflow: 'hidden' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(22, 28, 46, 0.46)', alignItems: 'center', justifyContent: 'center', padding: 18 },
+  sheet: { backgroundColor: palette.surface, borderRadius: 28, overflow: 'hidden' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 },
   sheetTitle: { color: palette.ink, fontFamily, fontSize: 20, fontWeight: '800' },
   form: { paddingHorizontal: 18, paddingBottom: 22, gap: 8 },

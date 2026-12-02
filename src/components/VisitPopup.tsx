@@ -3,9 +3,9 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { LineIcon } from '@/components/LineIcon';
 import { StoragePhoto } from '@/components/StoragePhoto';
 import { StatusBadge } from '@/components/ui';
-import { emojiFont, fontFamily, palette } from '@/constants/design';
+import { fontFamily, palette } from '@/constants/design';
 import { displayNugoReply, displayVisitorSpeech, quotedDisplay } from '@/lib/visitCopy';
-import { formatVisitTime, historyBadge, presenceCopy, visitEmoji, visitTitles } from '@/lib/visits';
+import { formatVisitTime, historyBadge, visitEmoji, visitTitles } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
 export function VisitPopup() {
@@ -42,15 +42,7 @@ export function VisitPopup() {
               source={visit.media.uri}
             />
 
-            <View style={styles.facts}>
-              <StatusBadge label={badge.label} tone={badge.tone} />
-              {typeof visit.userWasHome === 'boolean' ? (
-                <View style={styles.presence}>
-                  <Text style={styles.presenceEmoji}>{visit.userWasHome ? '🏠' : '🚶'}</Text>
-                  <Text style={styles.presenceText}>{presenceCopy(visit.userWasHome)}</Text>
-                </View>
-              ) : null}
-            </View>
+            <StatusBadge label={badge.label} tone={badge.tone} />
 
             <Field label="방문자가 말한 내용" value={quotedDisplay(displayVisitorSpeech(visit))} />
             <Field label="누고가 대응한 내용" value={quotedDisplay(displayNugoReply(visit))} />
@@ -80,7 +72,7 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: '100%',
-    maxWidth: 460,
+    maxWidth: 390,
     backgroundColor: palette.surface,
     borderRadius: 28,
     overflow: 'hidden',
@@ -91,10 +83,6 @@ const styles = StyleSheet.create({
   title: { color: palette.ink, fontFamily, fontSize: 22, fontWeight: '800' },
   time: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500' },
   body: { paddingHorizontal: 18, paddingBottom: 22, gap: 14 },
-  facts: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  presence: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  presenceEmoji: { fontFamily: emojiFont, fontSize: 14, backgroundColor: 'transparent' },
-  presenceText: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
   field: { gap: 5, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.line },
   fieldLabel: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
   fieldValue: { color: palette.ink, fontFamily, fontSize: 15, fontWeight: '500', lineHeight: 23 },

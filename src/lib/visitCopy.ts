@@ -27,6 +27,7 @@ export function displayVisitorSpeech(visit: Visit) {
 
 export function displayNugoReply(visit: Visit) {
   const raw = visit.aiResponse.trim();
+  if (visit.speechRecorded === false && isMissingAiResponse(raw)) return '방문 대화 기록이 없어요.';
   if (!isMissingAiResponse(raw)) return raw;
 
   if (visit.type === 'registered_mail') {
