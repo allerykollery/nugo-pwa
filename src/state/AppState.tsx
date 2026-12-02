@@ -15,7 +15,10 @@ import {
   subscribeSettings,
   updateHomeStatus,
   updateRecipientName,
+  updateVoiceGender,
+  type VoiceGender,
 } from '@/services/settings';
+import { isTeamAccount, signInTeam, subscribeTeamAuth, type TeamAccount } from '@/services/teamAuth';
 import { visitorDevice } from '@/services/visitorDevice';
 import { subscribeVisits } from '@/services/visits';
 import type { AppBanner, DeliveryEvent } from '@/types/delivery';
@@ -32,6 +35,15 @@ interface AppStateValue {
   visitsReady: boolean;
   deliveryReady: boolean;
   settingsError: string | null;
+  voiceGender: VoiceGender | null;
+  voiceReady: boolean;
+  voiceError: string | null;
+  setVoiceGender: (voiceGender: VoiceGender) => void;
+  authReady: boolean;
+  authEmail: string | null;
+  isTeam: boolean;
+  signInForTeam: () => Promise<TeamAccount | null>;
+  retrySettings: () => void;
   visitsError: string | null;
   deliveryError: string | null;
   banner: AppBanner | null;
@@ -105,6 +117,10 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [visitsReady, setVisitsReady] = useState(false);
   const [deliveryReady, setDeliveryReady] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [settingsAttempt, setSettingsAttempt] = useState(0);
+  const [voiceGender, setVoiceGenderState] = useState<VoiceGender | null>(null);
+  const [voiceReady, setVoiceReady] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [visitsError, setVisitsError] = useState<string | null>(null);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
   const [banner, setBanner] = useState<AppBanner | null>(null);
@@ -113,6 +129,12 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const pendingHome = useRef<boolean | null>(null);
   const galleryToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingName = useRef<string | null>(null);
+  const pendingVoice = useRef<VoiceGender | null>(null);
+  const authAccountRef = useRef<TeamAccount | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authAccount, setAuthAccount] = useState<TeamAccount | null>(null);
+  const confirmedVoice = useRef<VoiceGender | null>(null);
+  const voiceRequest = useRef(0);
   const announcedIds = useRef(new Set<string>());
   const bannerQueue = useRef<AppBanner[]>([]);
   const deliveryEventsRef = useRef<DeliveryEvent[]>([]);
@@ -156,25 +178,54 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   }, [deliveryEvents]);
 
   useEffect(() => {
+    return subscribeTeamAuth((account) => {
+      authAccountRef.current = account;
+      setAuthAccount(account);
+      setAuthReady(true);
+    });
+  }, []);
+
+  useEffect(() => {
     return subscribeSettings(
       (settings) => {
         const remoteHome = settings.homeStatus === 'home';
         if (pendingHome.current === remoteHome) pendingHome.current = null;
         if (pendingName.current === settings.recipientName) pendingName.current = null;
+        const remoteVoice = settings.voiceGender;
+        confirmedVoice.current = remoteVoice;
+        const pending = pendingVoice.current;
+        if (pending === null || pending === remoteVoice) {
+          if (pending === remoteVoice) setVoiceError(null);
+          pendingVoice.current = null;
+          setVoiceGenderState(remoteVoice);
+        } else {
+          setVoiceGenderState(pending);
+        }
         setUser((current) => ({
           ...current,
           name: pendingName.current ?? settings.recipientName,
           isHome: pendingHome.current ?? remoteHome,
         }));
+        setVoiceReady(true);
         setSettingsReady(true);
         setSettingsError(null);
       },
       () => {
         setSettingsReady(true);
+        setVoiceReady(false);
+        setVoiceGenderState(null);
+        setVoiceError('음성 설정을 불러오지 못했어요.');
         setSettingsError('상태를 불러오지 못했어요.');
       },
+      () => {
+        setSettingsReady(true);
+        setVoiceReady(false);
+        setVoiceGenderState(null);
+        setVoiceError('음성 설정을 확인하지 못했어요.');
+        setSettingsError(null);
+      },
     );
-  }, []);
+  }, [settingsAttempt]);
 
   useEffect(() => {
     return subscribeVisits(
@@ -260,6 +311,76 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       visitsReady,
       deliveryReady,
       settingsError,
+      voiceGender,
+      voiceReady,
+      voiceError,
+      authReady,
+      authEmail: authAccount?.email ?? null,
+      isTeam: isTeamAccount(authAccount),
+      signInForTeam: async () => {
+        try {
+          const account = await signInTeam();
+          authAccountRef.current = account;
+          setAuthAccount(account);
+          setAuthReady(true);
+          return account;
+        } catch (error) {
+          const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+          if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return null;
+          console.error('[team-auth]', code, error instanceof Error ? error.message : error);
+          throw error;
+        }
+      },
+      setVoiceGender: (next) => {
+        void (async () => {
+          let account = authAccountRef.current;
+          if (!account) {
+            try {
+              account = await signInTeam();
+              authAccountRef.current = account;
+              setAuthAccount(account);
+              setAuthReady(true);
+            } catch (error) {
+              const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+              if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+                setVoiceError('로그인이 취소되었어요.');
+                return;
+              }
+              console.error('[settings:voice:auth]', code, error instanceof Error ? error.message : error);
+              setVoiceError('로그인하지 못했어요.');
+              return;
+            }
+          }
+          if (!isTeamAccount(account)) {
+            setVoiceError('이 계정은 음성을 바꿀 수 없어요.');
+            return;
+          }
+          const request = voiceRequest.current + 1;
+          voiceRequest.current = request;
+          pendingVoice.current = next;
+          setVoiceGenderState(next);
+          setVoiceError(null);
+          try {
+            await updateVoiceGender(next);
+          } catch (error) {
+            const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+            const message = error instanceof Error ? error.message : '';
+            console.error('[settings:voice]', code, message);
+            if (voiceRequest.current !== request) return;
+            pendingVoice.current = null;
+            setVoiceGenderState(confirmedVoice.current);
+            setVoiceError('음성을 저장하지 못했어요.');
+          }
+        })();
+      },
+      retrySettings: () => {
+        voiceRequest.current += 1;
+        pendingVoice.current = null;
+        setVoiceReady(false);
+        setVoiceGenderState(null);
+        setVoiceError(null);
+        setSettingsAttempt((current) => current + 1);
+      },
       visitsError,
       deliveryError,
       banner,
@@ -337,6 +458,8 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       },
     }),
     [
+      authAccount,
+      authReady,
       banner,
       demoDelivery,
       flashGalleryToast,
@@ -349,6 +472,9 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       openedEntry,
       settingsError,
       settingsReady,
+      voiceError,
+      voiceGender,
+      voiceReady,
       user,
       visits,
       visitsError,

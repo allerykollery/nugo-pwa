@@ -1,0 +1,88 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isTeam() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'rladbstjrladbstj@naver.com';
+    }
+
+    function settingsKeysOk() {
+      return request.resource.data.keys().hasOnly([
+        'homeStatus',
+        'recipientName',
+        'updatedAt',
+        'voiceGender'
+      ]);
+    }
+
+    function settingsFieldsOk() {
+      return (!('homeStatus' in request.resource.data) ||
+          request.resource.data.homeStatus in ['home', 'away'])
+        && (!('recipientName' in request.resource.data) ||
+          request.resource.data.recipientName is string)
+        && (!('updatedAt' in request.resource.data) ||
+          request.resource.data.updatedAt is timestamp)
+        && (!('voiceGender' in request.resource.data) ||
+          request.resource.data.voiceGender in ['male', 'female']);
+    }
+
+    function voiceGenderUnchanged() {
+      return resource != null
+        && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['voiceGender']);
+    }
+
+    // 사용자 상태 및 이름 설정
+    match /settings/current {
+      allow read: if true;
+      allow create: if settingsKeysOk()
+        && settingsFieldsOk()
+        && (!('voiceGender' in request.resource.data) || isTeam());
+      allow update: if settingsKeysOk()
+        && settingsFieldsOk()
+        && (voiceGenderUnchanged() || isTeam());
+
+      allow delete: if false;
+    }
+
+    // 기존 등기 방문 기록
+    match /visits/{visitId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // 배달 감지 기록
+    match /delivery_events/{eventId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // 방문 일정. 팀 Google 계정만 조회·추가·수정·삭제한다.
+    match /visit_schedules/{scheduleId} {
+      allow read, delete: if isTeam();
+      allow create, update: if isTeam()
+        && request.resource.data.keys().hasOnly([
+          'title',
+          'type',
+          'startAt',
+          'endAt',
+          'updatedAt'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.type in [
+          'repair',
+          'inspection',
+          'installation',
+          'other'
+        ]
+        && request.resource.data.startAt is timestamp
+        && request.resource.data.endAt is timestamp
+        && request.resource.data.endAt > request.resource.data.startAt
+        && request.resource.data.updatedAt is timestamp;
+    }
+  }
+}

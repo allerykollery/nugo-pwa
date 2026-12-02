@@ -1,12 +1,14 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { DoorStream } from '@/components/DoorStream';
 import { Card, PresenceToggle, RecentVisit, Screen } from '@/components/ui';
 import { fontFamily, palette } from '@/constants/design';
 import { sortVisits } from '@/lib/visits';
 import { useAppState } from '@/state/AppState';
 
 export default function HomeScreen() {
+  const path = usePathname();
   const { user, visits, setIsHome, openVisit, visitsReady, visitsError, settingsError } = useAppState();
   const latestVisit = sortVisits(visits)[0];
   const recentMessage = latestVisit
@@ -60,6 +62,15 @@ export default function HomeScreen() {
           <Text style={styles.historyButtonText}>방문 기록 보기</Text>
         </Pressable>
       </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>실시간 모니터링</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/monitor')} style={({ pressed }) => [pressed && styles.pressed]}>
+          <Card style={styles.recentCard}>
+            {path === '/' ? <DoorStream /> : <View style={styles.previewHold} />}
+          </Card>
+        </Pressable>
+      </View>
     </Screen>
   );
 }
@@ -105,5 +116,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   historyButtonText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
+  previewHold: { height: 180, borderRadius: 18, backgroundColor: '#151B2D' },
   pressed: { opacity: 0.7 },
 });
