@@ -95,6 +95,25 @@ await check('team updates schedule', setDoc(doc(team(), 'visit_schedules/ok'), {
 await check('other deletes schedule', deleteDoc(doc(other(), 'visit_schedules/ok')), true);
 await check('team deletes schedule', deleteDoc(doc(team(), 'visit_schedules/ok')), false);
 
+await testEnv.withSecurityRulesDisabled(async (context) => {
+  await setDoc(doc(context.firestore(), 'live/current'), { sessionId: 's1' });
+  await setDoc(doc(context.firestore(), 'sessions/s1'), { status: 'ai_handling' });
+  await setDoc(doc(context.firestore(), 'sessions/s1/messages/m1'), { seq: 1, role: 'visitor', text: '안녕하세요' });
+});
+await check('guest reads live', getDoc(doc(guest(), 'live/current')), true);
+await check('team reads live', getDoc(doc(team(), 'live/current')), false);
+await check('team writes live', setDoc(doc(team(), 'live/current'), { sessionId: 's2' }), true);
+await check('team reads session', getDoc(doc(team(), 'sessions/s1')), false);
+await check('team writes session', setDoc(doc(team(), 'sessions/s1'), { status: 'user_handling' }), true);
+await check('team reads message', getDoc(doc(team(), 'sessions/s1/messages/m1')), false);
+await check('team writes message', setDoc(doc(team(), 'sessions/s1/messages/m2'), { seq: 2, role: 'user', text: '네' }), true);
+await check('guest creates command', setDoc(doc(guest(), 'sessions/s1/commands/guest'), { type: 'end', createdAt: Timestamp.now() }), true);
+await check('team creates say', setDoc(doc(team(), 'sessions/s1/commands/say'), { type: 'say', text: '잠시만요', endAfter: false, createdAt: Timestamp.now() }), false);
+await check('team creates ending say', setDoc(doc(team(), 'sessions/s1/commands/ending'), { type: 'say', text: '끝', endAfter: true, createdAt: Timestamp.now() }), true);
+await check('team creates takeover', setDoc(doc(team(), 'sessions/s1/commands/take'), { type: 'takeover', createdAt: Timestamp.now() }), false);
+await check('team creates end', setDoc(doc(team(), 'sessions/s1/commands/end'), { type: 'end', createdAt: Timestamp.now() }), false);
+await check('team updates command', setDoc(doc(team(), 'sessions/s1/commands/say'), { status: 'done' }, { merge: true }), true);
+
 await check('guest reads visit', getDoc(doc(guest(), 'visits/sample')), false);
 await check('guest writes visit', setDoc(doc(guest(), 'visits/sample'), { result: '변경' }, { merge: true }), true);
 await check('guest reads delivery', getDoc(doc(guest(), 'delivery_events/sample')), false);

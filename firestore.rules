@@ -84,5 +84,37 @@ service cloud.firestore {
         && request.resource.data.endAt > request.resource.data.startAt
         && request.resource.data.updatedAt is timestamp;
     }
+
+    // 실시간 응대. 브라우저는 명령을 만들기만 한다.
+    match /live/current {
+      allow read: if isTeam();
+      allow write: if false;
+    }
+
+    match /sessions/{sessionId} {
+      allow read: if isTeam();
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isTeam();
+        allow write: if false;
+      }
+
+      match /commands/{commandId} {
+        allow read: if isTeam();
+        allow create: if isTeam()
+          && request.resource.data.createdAt is timestamp
+          && (
+            (request.resource.data.keys().hasOnly(['type', 'text', 'endAfter', 'createdAt'])
+              && request.resource.data.type == 'say'
+              && request.resource.data.text is string
+              && request.resource.data.text.size() > 0
+              && request.resource.data.endAfter == false)
+            || (request.resource.data.keys().hasOnly(['type', 'createdAt'])
+              && request.resource.data.type in ['takeover', 'end'])
+          );
+        allow update, delete: if false;
+      }
+    }
   }
 }

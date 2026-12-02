@@ -1,25 +1,187 @@
+import {
+  addDoc,
+  collection,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  type Unsubscribe,
+} from 'firebase/firestore';
+
+import { getFirebaseDb } from '@/services/firebase';
+
 export type LiveRole = 'visitor' | 'nugo' | 'user';
-export type LivePhase = 'ai' | 'direct' | 'ending';
+export type LiveCommandType = 'takeover' | 'say' | 'end';
+export type LiveCommandStatus = 'pending' | 'done' | 'failed';
+export type LivePhase = 'ai' | 'switching' | 'direct' | 'ending';
 
 export interface LiveMessage {
   id: string;
+  seq: number;
   role: LiveRole;
   text: string;
 }
 
+export interface LiveCommandView {
+  id: string;
+  type: LiveCommandType;
+  status: LiveCommandStatus;
+  text: string | null;
+}
+
 export interface LiveSession {
   id: string;
+  status: string;
   phase: LivePhase;
+  inputEnabled: boolean;
   messages: LiveMessage[];
+  commands: LiveCommandView[];
 }
 
-export type LiveCommandState = 'idle' | 'sending' | 'confirmed' | 'failed';
+const roles = new Set<LiveRole>(['visitor', 'nugo', 'user']);
+const commandTypes = new Set<LiveCommandType>(['takeover', 'say', 'end']);
 
-export function subscribeLiveSession(onData: (session: LiveSession | null) => void) {
-  onData(null);
-  return () => undefined;
+export function mapLiveMessage(id: string, data: Record<string, unknown>): LiveMessage | null {
+  const role = data.role;
+  if (typeof role !== 'string' || !roles.has(role as LiveRole)) return null;
+  if (typeof data.text !== 'string' || !data.text.trim()) return null;
+  const seq = typeof data.seq === 'number' ? data.seq : Number.MAX_SAFE_INTEGER;
+  return { id, seq, role: role as LiveRole, text: data.text };
 }
 
-export function liveContractMissing() {
-  return new Error('실시간 세션 계약이 아직 없습니다.');
+export function mapLiveCommand(id: string, data: Record<string, unknown>): LiveCommandView | null {
+  if (typeof data.type !== 'string' || !commandTypes.has(data.type as LiveCommandType)) return null;
+  const status: LiveCommandStatus = data.status === 'done' ? 'done' : data.status === 'failed' || data.status === 'error' ? 'failed' : 'pending';
+  return {
+    id,
+    type: data.type as LiveCommandType,
+    status,
+    text: typeof data.text === 'string' ? data.text : null,
+  };
+}
+
+export function deriveLiveSession(id: string, status: string, messages: LiveMessage[], commands: LiveCommandView[]): LiveSession | null {
+  const latest = (type: LiveCommandType) => [...commands].reverse().find((item) => item.type === type);
+  const takeover = latest('takeover');
+  const end = latest('end');
+  if (status === 'ended' || status === 'closed' || end?.status === 'done') return null;
+  const inputEnabled = status === 'user_handling' && takeover?.status === 'done';
+  let phase: LivePhase = 'ai';
+  if (end?.status === 'pending') phase = 'ending';
+  else if (inputEnabled) phase = 'direct';
+  else if (takeover?.status === 'pending') phase = 'switching';
+  return {
+    id,
+    status,
+    phase,
+    inputEnabled,
+    messages: [...messages].sort((left, right) => left.seq - right.seq || left.id.localeCompare(right.id)),
+    commands,
+  };
+}
+
+export function subscribeLiveSession(
+  onData: (session: LiveSession | null) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  let activeId: string | null = null;
+  let status = '';
+  let messages: LiveMessage[] = [];
+  let commands: LiveCommandView[] = [];
+  let sessionReady = false;
+  let sessionUnsub: Unsubscribe = () => undefined;
+  let messagesUnsub: Unsubscribe = () => undefined;
+  let commandsUnsub: Unsubscribe = () => undefined;
+
+  const emit = () => {
+    if (!activeId || !sessionReady) {
+      onData(null);
+      return;
+    }
+    onData(deriveLiveSession(activeId, status, messages, commands));
+  };
+
+  const stopChildren = () => {
+    sessionUnsub();
+    messagesUnsub();
+    commandsUnsub();
+    sessionUnsub = () => undefined;
+    messagesUnsub = () => undefined;
+    commandsUnsub = () => undefined;
+  };
+
+  const listen = (sessionId: string) => {
+    stopChildren();
+    activeId = sessionId;
+    status = '';
+    messages = [];
+    commands = [];
+    sessionReady = false;
+    const db = getFirebaseDb();
+    sessionUnsub = onSnapshot(
+      doc(db, 'sessions', sessionId),
+      (snapshot) => {
+        const value = snapshot.data()?.status;
+        status = typeof value === 'string' ? value : '';
+        sessionReady = true;
+        emit();
+      },
+      onError,
+    );
+    messagesUnsub = onSnapshot(
+      query(collection(db, 'sessions', sessionId, 'messages'), orderBy('seq', 'asc')),
+      (snapshot) => {
+        messages = snapshot.docs.flatMap((item) => {
+          const message = mapLiveMessage(item.id, item.data() as Record<string, unknown>);
+          return message ? [message] : [];
+        });
+        emit();
+      },
+      onError,
+    );
+    commandsUnsub = onSnapshot(
+      query(collection(db, 'sessions', sessionId, 'commands'), orderBy('createdAt', 'asc')),
+      (snapshot) => {
+        commands = snapshot.docs.flatMap((item) => {
+          const command = mapLiveCommand(item.id, item.data() as Record<string, unknown>);
+          return command ? [command] : [];
+        });
+        emit();
+      },
+      onError,
+    );
+  };
+
+  const root = onSnapshot(
+    doc(getFirebaseDb(), 'live', 'current'),
+    (snapshot) => {
+      const value = snapshot.data()?.sessionId;
+      const sessionId = typeof value === 'string' ? value.trim() : '';
+      if (!sessionId) {
+        stopChildren();
+        activeId = null;
+        onData(null);
+        return;
+      }
+      if (sessionId !== activeId) listen(sessionId);
+    },
+    onError,
+  );
+
+  return () => {
+    stopChildren();
+    root();
+  };
+}
+
+export async function sendLiveCommand(
+  sessionId: string,
+  command: { type: 'takeover' } | { type: 'end' } | { type: 'say'; text: string },
+) {
+  const payload = command.type === 'say'
+    ? { type: 'say' as const, text: command.text, endAfter: false, createdAt: serverTimestamp() }
+    : { type: command.type, createdAt: serverTimestamp() };
+  const ref = await addDoc(collection(getFirebaseDb(), 'sessions', sessionId, 'commands'), payload);
+  return ref.id;
 }

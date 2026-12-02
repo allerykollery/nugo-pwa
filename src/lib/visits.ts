@@ -5,6 +5,8 @@ export const visitTitles: Record<VisitType, string> = {
   delivery: '택배 방문',
   delivery_food: '음식 배달',
   guest: '일반 방문',
+  inspection: '점검 방문',
+  unconfirmed: '유형 확인 필요',
   unknown: '이상 상황',
 };
 
@@ -13,6 +15,8 @@ export const visitEmoji: Record<VisitType, string> = {
   delivery: '📦',
   delivery_food: '🍱',
   guest: '👋',
+  inspection: '🔧',
+  unconfirmed: '❔',
   unknown: '🚨',
 };
 
