@@ -20,7 +20,8 @@ export function Screen({ children }: PropsWithChildren) {
       <ScrollView
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+        style={styles.scrollView}>
         <View style={styles.content}>{children}</View>
       </ScrollView>
     </SafeAreaView>
@@ -138,7 +139,8 @@ function PresenceLine({ wasHome }: { wasHome: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: palette.background },
+  safeArea: { flex: 1, minHeight: 0, backgroundColor: palette.background },
+  scrollView: { flex: 1, minHeight: 0 },
   scroll: { flexGrow: 1, alignItems: 'center', paddingBottom: 28 },
   content: { width: '100%', maxWidth: 480, paddingHorizontal: 22, paddingTop: 18, gap: 22 },
   card: {

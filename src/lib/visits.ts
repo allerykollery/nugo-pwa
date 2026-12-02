@@ -1,3 +1,4 @@
+import { seoulHm, seoulToday, seoulYmd } from '@/lib/seoulTime';
 import type { Visit, VisitType } from '@/types/domain';
 
 export const visitTitles: Record<VisitType, string> = {
@@ -47,23 +48,19 @@ export function mediaLabel(visit: Visit) {
 }
 
 export function formatClock(value: string) {
-  return new Intl.DateTimeFormat('ko-KR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date(value));
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const clock = seoulHm(date);
+  return clock === '24:00' ? '00:00' : clock;
 }
 
 export function formatDayLabel(value: string) {
-  const start = (target: Date) => {
-    const copy = new Date(target);
-    copy.setHours(0, 0, 0, 0);
-    return copy.getTime();
-  };
-  const diff = Math.round((start(new Date()) - start(new Date(value))) / 86_400_000);
-  if (diff === 0) return '오늘';
   const date = new Date(value);
-  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+  if (Number.isNaN(date.getTime())) return '';
+  const day = seoulYmd(date);
+  if (day === seoulToday()) return '오늘';
+  const [, month, dateNumber] = day.split('-');
+  return `${Number(month)}월 ${Number(dateNumber)}일`;
 }
 
 export function formatVisitTime(value: string, includeDate = false) {

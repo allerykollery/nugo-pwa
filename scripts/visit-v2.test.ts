@@ -1,7 +1,9 @@
 import { Timestamp } from 'firebase/firestore';
 
 import { displayNugoReply } from '../src/lib/visitCopy';
-import { visitTitles } from '../src/lib/visits';
+import { formatClock, formatDayLabel, formatVisitTime, visitTitles } from '../src/lib/visits';
+import { seoulToday, seoulYmd } from '../src/lib/seoulTime';
+import { mapDeliveryEvent } from '../src/services/deliveryEvents';
 import { deriveLiveSession, liveCommandFields, mapLiveCommand, mapLiveMessage } from '../src/services/liveSession';
 import { mapVisitDocument } from '../src/services/visits';
 
@@ -170,5 +172,22 @@ const ended = deriveLiveSession('s', 'user_handling', messages, [
   mapLiveCommand('e', { type: 'end', status: 'done' })!,
 ]);
 assert(ended === null, 'ended session clears chat');
+
+const inspectionAt = '2026-12-02T14:33:29.951Z';
+assert(formatClock(inspectionAt) === '23:33', `clock ${formatClock(inspectionAt)}`);
+assert(formatVisitTime(inspectionAt, true).endsWith('23:33'), formatVisitTime(inspectionAt, true));
+assert(seoulYmd(new Date(inspectionAt)) === '2026-12-02', 'inspection seoul date');
+assert(formatDayLabel(inspectionAt) === (seoulToday() === '2026-12-02' ? '오늘' : '12월 2일'), formatDayLabel(inspectionAt));
+const seoulMidnight = '2026-12-02T15:00:00.000Z';
+assert(formatClock(seoulMidnight) === '00:00', `midnight ${formatClock(seoulMidnight)}`);
+assert(seoulYmd(new Date(seoulMidnight)) === '2026-12-03', 'seoul midnight date');
+assert(formatDayLabel(seoulMidnight) === (seoulToday() === '2026-12-03' ? '오늘' : '12월 3일'), formatDayLabel(seoulMidnight));
+const delivery = mapDeliveryEvent('20261202_134933_894914', {
+  started_at: '2026-12-02T13:49:33',
+  status: 'possible_new_object',
+  new_object_candidate: true,
+});
+assert(delivery?.startedAt === '2026-12-02T13:49:33.000Z', delivery?.startedAt ?? 'missing delivery');
+assert(formatClock(delivery!.startedAt) === '22:49', `delivery clock ${formatClock(delivery!.startedAt)}`);
 
 console.log('visit and live mapping checks passed');

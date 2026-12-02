@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DoorStream } from '@/components/DoorStream';
@@ -27,6 +27,7 @@ export default function MonitorScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" style={styles.scrollView}>
       <View style={styles.header}>
         <Pressable accessibilityLabel="뒤로 가기" accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
           <LineIcon color={palette.key} name="back" size={20} />
@@ -45,12 +46,15 @@ export default function MonitorScreen() {
       ) : null}
       {isTeam && liveError ? <Text style={styles.error}>{liveError}</Text> : null}
       {isTeam && session ? <LiveAssist key={session.id} session={session} /> : null}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: palette.background, paddingHorizontal: 18, paddingBottom: 18, gap: 14 },
+  safe: { flex: 1, minHeight: 0, backgroundColor: palette.background },
+  scrollView: { flex: 1, minHeight: 0 },
+  scroll: { paddingHorizontal: 18, paddingBottom: 18, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8 },
   back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   title: { color: palette.ink, fontFamily, fontSize: 22, fontWeight: '800' },

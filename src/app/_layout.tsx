@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
-import { useEffect } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { DeliveryPopup } from '@/components/DeliveryPopup';
 import { EventBanner } from '@/components/EventBanner';
@@ -19,9 +19,12 @@ export default function RootLayout() {
 
   return (
     <AppStateProvider>
-      <View style={styles.root}>
+      <PhoneStage>
         <Tabs
-          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: palette.background } }}
+          screenOptions={{
+            headerShown: false,
+            sceneStyle: { flex: 1, minHeight: 0, backgroundColor: palette.background },
+          }}
           tabBar={(props) => <NugoTabBar {...props} />}>
           <Tabs.Screen name="index" options={{ title: '홈' }} />
           <Tabs.Screen name="visits" options={{ title: '방문 기록' }} />
@@ -31,14 +34,38 @@ export default function RootLayout() {
           <Tabs.Screen name="visit/[id]" options={{ href: null }} />
         </Tabs>
         <EventBanner />
-      </View>
-      <VisitPopup />
-      <DeliveryPopup />
-      <GalleryToast />
+        <VisitPopup />
+        <DeliveryPopup />
+        <GalleryToast />
+      </PhoneStage>
     </AppStateProvider>
   );
 }
 
+function PhoneStage({ children }: { children: ReactNode }) {
+  const { width, height } = useWindowDimensions();
+  const desktop = Platform.OS === 'web' && width >= 768;
+  return (
+    <View style={styles.canvas}>
+      <View style={[styles.phone, desktop ? { width: 390, height: Math.min(844, height) } : null]}>{children}</View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  canvas: {
+    flex: 1,
+    minHeight: 0,
+    backgroundColor: palette.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  phone: {
+    width: '100%',
+    height: '100%',
+    maxHeight: '100%',
+    minHeight: 0,
+    overflow: 'hidden',
+    backgroundColor: palette.background,
+  },
 });
