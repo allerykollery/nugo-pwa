@@ -123,7 +123,6 @@ export function HistoryVisit({ visit, onPress }: { visit: Visit; onPress: () => 
         <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
         <Text style={styles.meta}>{formatClock(visit.createdAt)}</Text>
         <StatusBadge label={badge.label} tone={badge.tone} />
-        {typeof visit.userWasHome === 'boolean' ? <PresenceLine wasHome={visit.userWasHome} /> : null}
       </View>
     </Pressable>
   );
