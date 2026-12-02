@@ -101,39 +101,39 @@ service cloud.firestore {
       }
 
       match /commands/{commandId} {
-        function sessionOpen() {
-          return exists(/databases/$(database)/documents/sessions/$(sessionId))
-            && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status is string
-            && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status != 'ended'
-            && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status != 'closed';
+        function isLiveSession() {
+          return exists(/databases/$(database)/documents/live/current)
+            && get(/databases/$(database)/documents/live/current).data.sessionId == sessionId;
         }
 
-        function userHandling() {
-          return get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'user_handling';
+        function sessionStatus() {
+          return get(/databases/$(database)/documents/sessions/$(sessionId)).data.status;
         }
 
         function pendingCommand() {
           return request.resource.data.status == 'pending'
-            && request.resource.data.createdAt is timestamp
+            && request.resource.data.createdAt == request.time
             && !request.resource.data.keys().hasAny(['processedAt', 'errorCode', 'error']);
         }
 
         allow read: if isTeam();
         allow create: if isTeam()
-          && sessionOpen()
+          && exists(/databases/$(database)/documents/sessions/$(sessionId))
+          && isLiveSession()
+          && sessionStatus() is string
           && pendingCommand()
           && (
-            (userHandling()
+            (sessionStatus() in ['ai_handling', 'awaiting_user']
+              && request.resource.data.keys().hasOnly(['type', 'status', 'createdAt'])
+              && request.resource.data.type == 'takeover')
+            || (sessionStatus() == 'user_handling'
               && request.resource.data.keys().hasOnly(['type', 'text', 'textSource', 'endAfter', 'status', 'createdAt'])
               && request.resource.data.type == 'say'
               && request.resource.data.text is string
               && request.resource.data.text.size() > 0
               && request.resource.data.textSource in ['preset', 'custom']
               && request.resource.data.endAfter == false)
-            || (!userHandling()
-              && request.resource.data.keys().hasOnly(['type', 'status', 'createdAt'])
-              && request.resource.data.type == 'takeover')
-            || (userHandling()
+            || (sessionStatus() == 'user_handling'
               && request.resource.data.keys().hasOnly(['type', 'status', 'createdAt'])
               && request.resource.data.type == 'end')
           );
