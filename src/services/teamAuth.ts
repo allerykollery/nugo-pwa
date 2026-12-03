@@ -1,6 +1,6 @@
-import { isTeamAccount, TEAM_EMAIL, type TeamAccount } from '@/services/teamAccount';
+import { isTeamAccount, TEAM_EMAIL, TEAM_EMAILS, type TeamAccount } from '@/services/teamAccount';
 
-export { isTeamAccount, TEAM_EMAIL, type TeamAccount };
+export { isTeamAccount, TEAM_EMAIL, TEAM_EMAILS, type TeamAccount };
 
 export function subscribeTeamAuth(onChange: (account: TeamAccount | null) => void) {
   const timer = setTimeout(() => onChange(null), 0);

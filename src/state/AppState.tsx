@@ -18,7 +18,7 @@ import {
   updateVoiceGender,
   type VoiceGender,
 } from '@/services/settings';
-import { isTeamAccount, signInTeam, subscribeTeamAuth, type TeamAccount } from '@/services/teamAuth';
+import { isTeamAccount, signInTeam, signOutTeam, subscribeTeamAuth, type TeamAccount } from '@/services/teamAuth';
 import { visitorDevice } from '@/services/visitorDevice';
 import { subscribeVisits } from '@/services/visits';
 import type { AppBanner, DeliveryEvent } from '@/types/delivery';
@@ -43,6 +43,7 @@ interface AppStateValue {
   authEmail: string | null;
   isTeam: boolean;
   signInForTeam: () => Promise<TeamAccount | null>;
+  signOutForTeam: () => Promise<void>;
   retrySettings: () => void;
   visitsError: string | null;
   deliveryError: string | null;
@@ -138,6 +139,43 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const announcedIds = useRef(new Set<string>());
   const bannerQueue = useRef<AppBanner[]>([]);
   const deliveryEventsRef = useRef<DeliveryEvent[]>([]);
+  const teamAccess = isTeamAccount(authAccount);
+
+  const clearProtectedState = useCallback(() => {
+    if (galleryToastTimer.current) {
+      clearTimeout(galleryToastTimer.current);
+      galleryToastTimer.current = null;
+    }
+    if (demoBannerTimer) {
+      clearTimeout(demoBannerTimer);
+      demoBannerTimer = null;
+    }
+    pendingHome.current = null;
+    pendingName.current = null;
+    pendingVoice.current = null;
+    confirmedVoice.current = null;
+    voiceRequest.current += 1;
+    announcedIds.current.clear();
+    bannerQueue.current = [];
+    deliveryEventsRef.current = [];
+    setUser({ ...initialUser });
+    setVisits([]);
+    setDeliveryEvents([]);
+    setFamilyMembers([]);
+    setOpenedEntry(null);
+    setSettingsReady(false);
+    setVisitsReady(false);
+    setDeliveryReady(false);
+    setSettingsError(null);
+    setVoiceGenderState(null);
+    setVoiceReady(false);
+    setVoiceError(null);
+    setVisitsError(null);
+    setDeliveryError(null);
+    setBanner(null);
+    setDemoDelivery(null);
+    setGalleryToastVisible(false);
+  }, []);
 
   const showBanner = useCallback((next: AppBanner) => {
     if (announcedIds.current.has(next.id)) return;
@@ -179,13 +217,15 @@ export function AppStateProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     return subscribeTeamAuth((account) => {
+      if (!isTeamAccount(account)) clearProtectedState();
       authAccountRef.current = account;
       setAuthAccount(account);
       setAuthReady(true);
     });
-  }, []);
+  }, [clearProtectedState]);
 
   useEffect(() => {
+    if (!authReady || !teamAccess) return;
     return subscribeSettings(
       (settings) => {
         const remoteHome = settings.homeStatus === 'home';
@@ -225,9 +265,10 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         setSettingsError(null);
       },
     );
-  }, [settingsAttempt]);
+  }, [authReady, settingsAttempt, teamAccess]);
 
   useEffect(() => {
+    if (!authReady || !teamAccess) return;
     return subscribeVisits(
       (nextVisits) => {
         setVisits(nextVisits);
@@ -249,9 +290,10 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         });
       },
     );
-  }, [showBanner]);
+  }, [authReady, showBanner, teamAccess]);
 
   useEffect(() => {
+    if (!authReady || !teamAccess) return;
     return subscribeDeliveryEvents(
       (events) => {
         const visible = events.filter(isVisibleDeliveryEvent);
@@ -274,9 +316,10 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         });
       },
     );
-  }, [showBanner]);
+  }, [authReady, showBanner, teamAccess]);
 
   useEffect(() => {
+    if (!teamAccess) return;
     if (!settingsReady || !visitsReady || !deliveryReady) return;
     if (!isDemoQueryEnabled()) return;
     if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DEMO_SESSION_KEY) === '1') return;
@@ -299,7 +342,13 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         target: { collection: 'delivery_events', id: target.eventId },
       });
     }, delay);
-  }, [deliveryReady, settingsReady, showBanner, visitsReady]);
+    return () => {
+      if (demoBannerTimer) {
+        clearTimeout(demoBannerTimer);
+        demoBannerTimer = null;
+      }
+    };
+  }, [deliveryReady, settingsReady, showBanner, teamAccess, visitsReady]);
 
   const value = useMemo<AppStateValue>(
     () => ({
@@ -316,10 +365,11 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       voiceError,
       authReady,
       authEmail: authAccount?.email ?? null,
-      isTeam: isTeamAccount(authAccount),
+      isTeam: teamAccess,
       signInForTeam: async () => {
         try {
           const account = await signInTeam();
+          if (!isTeamAccount(account)) clearProtectedState();
           authAccountRef.current = account;
           setAuthAccount(account);
           setAuthReady(true);
@@ -331,6 +381,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
           throw error;
         }
       },
+      signOutForTeam: signOutTeam,
       setVoiceGender: (next) => {
         void (async () => {
           let account = authAccountRef.current;
@@ -461,6 +512,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       authAccount,
       authReady,
       banner,
+      clearProtectedState,
       demoDelivery,
       flashGalleryToast,
       galleryToastVisible,
@@ -472,6 +524,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       openedEntry,
       settingsError,
       settingsReady,
+      teamAccess,
       voiceError,
       voiceGender,
       voiceReady,
