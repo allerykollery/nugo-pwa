@@ -252,6 +252,8 @@ function ScheduleEditor({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const changeTitle = (value: string) => {
     titleRef.current = value;
@@ -290,74 +292,108 @@ function ScheduleEditor({
   };
 
   const remove = async () => {
-    if (!schedule) return;
-    setSaving(true);
+    if (!schedule || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
     try {
       await removeSchedule(schedule.id);
       onSaved(date);
     } catch {
-      setSaving(false);
-      setSaveError('일정을 삭제하지 못했어요.');
+      setDeleting(false);
+      setDeleteError('일정을 삭제하지 못했어요.');
     }
   };
 
+  const returnToForm = () => {
+    if (deleting) return;
+    setConfirmDelete(false);
+    setDeleteError(null);
+  };
+
+  const closeOrReturn = () => {
+    if (confirmDelete) returnToForm();
+    else onClose();
+  };
+
   return (
-    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+    <Modal animationType="fade" onRequestClose={closeOrReturn} transparent visible={visible}>
       <View style={styles.backdrop}>
         <View style={[styles.sheet, { width: Math.min(362, Math.max(0, width - 28)), maxHeight: height - 28 }]}>
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{schedule ? '일정 수정' : '일정 추가'}</Text>
-            <Pressable accessibilityLabel="닫기" onPress={onClose} style={styles.monthButton}>
+            <Text style={styles.sheetTitle}>
+              {confirmDelete ? '이 일정을 삭제할까요?' : schedule ? '일정 수정' : '일정 추가'}
+            </Text>
+            <Pressable accessibilityLabel="닫기" disabled={deleting} onPress={closeOrReturn} style={styles.monthButton}>
               <LineIcon color={palette.key} name="close" size={18} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={styles.form} style={{ maxHeight: Math.max(180, height - 140) }}>
-            <Text style={styles.fieldLabel}>방문 유형</Text>
-            <View style={styles.types}>
-              {SCHEDULE_TYPES.map((option) => {
-                const active = type === option;
-                return (
-                  <Pressable accessibilityRole="button" key={option} onPress={() => setType(option)} style={[styles.type, styles.scheduleType, active && styles.typeOn]}>
-                    <Text style={[styles.typeText, active && styles.typeTextOn]}>{scheduleTypeLabels[option]}</Text>
-                  </Pressable>
-                );
-              })}
+          {confirmDelete && schedule ? (
+            <View style={styles.deleteConfirm}>
+              <View style={styles.deleteTarget}>
+                <Text style={styles.deleteTargetTitle}>{schedule.title}</Text>
+                <Text style={styles.deleteTargetDate}>{formatScheduleDay(date)}</Text>
+              </View>
+              {deleteError ? <Text style={styles.error}>{deleteError}</Text> : null}
+              <View style={styles.deleteActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={deleting}
+                  onPress={returnToForm}
+                  style={({ pressed }) => [styles.cancelDelete, pressed && !deleting && styles.pressed]}>
+                  <Text style={styles.cancelDeleteText}>취소</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={deleting}
+                  onPress={() => void remove()}
+                  style={({ pressed }) => [styles.confirmDelete, deleting && styles.disabled, pressed && !deleting && styles.pressed]}>
+                  <Text style={styles.confirmDeleteText}>{deleting ? '삭제 중' : '일정 삭제'}</Text>
+                </Pressable>
+              </View>
             </View>
-            <Text style={styles.fieldLabel}>일정 이름</Text>
-            <KoreanTextInput accessibilityLabel="일정 이름" onChangeText={changeTitle} placeholder="친구 방문" value={title} />
-            {nameError ? <Text style={styles.error}>{nameError}</Text> : null}
-            <View accessibilityLabel="방문 날짜" pointerEvents="none" style={styles.dateRow}>
-              <Text style={[styles.fieldLabel, styles.inlineFieldLabel]}>방문 날짜</Text>
-              <Text style={styles.dateText}>{formatScheduleDay(date)}</Text>
-            </View>
-            <Text style={styles.fieldLabel}>예정 시간</Text>
-            <View style={styles.timeStack}>
-              <TimeSelect label="시작" value={start} onChange={setStart} />
-              <TimeSelect label="종료" value={end} onChange={setEnd} />
-            </View>
-            {timeError ? <Text style={styles.error}>{timeError}</Text> : null}
-            {saveError ? <Text style={styles.error}>{saveError}</Text> : null}
-            <Pressable accessibilityRole="button" disabled={saving} onPress={() => void submit()} style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-              <Text style={styles.addText}>{saving ? '저장 중' : '일정 저장하기'}</Text>
-            </Pressable>
-            {schedule ? (
-              confirmDelete ? (
-                <View style={styles.deleteRow}>
-                  <Text style={styles.error}>이 일정을 삭제할까요?</Text>
-                  <Pressable accessibilityRole="button" onPress={() => void remove()} style={styles.type}>
-                    <Text style={styles.typeText}>삭제</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" onPress={() => setConfirmDelete(false)} style={styles.type}>
-                    <Text style={styles.typeText}>취소</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <Pressable accessibilityRole="button" onPress={() => setConfirmDelete(true)} style={styles.secondary}>
+          ) : (
+            <ScrollView contentContainerStyle={styles.form} style={{ maxHeight: Math.max(180, height - 140) }}>
+              <Text style={styles.fieldLabel}>방문 유형</Text>
+              <View style={styles.types}>
+                {SCHEDULE_TYPES.map((option) => {
+                  const active = type === option;
+                  return (
+                    <Pressable accessibilityRole="button" key={option} onPress={() => setType(option)} style={[styles.type, styles.scheduleType, active && styles.typeOn]}>
+                      <Text style={[styles.typeText, active && styles.typeTextOn]}>{scheduleTypeLabels[option]}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.fieldLabel}>일정 이름</Text>
+              <KoreanTextInput accessibilityLabel="일정 이름" onChangeText={changeTitle} placeholder="친구 방문" value={title} />
+              {nameError ? <Text style={styles.error}>{nameError}</Text> : null}
+              <View accessibilityLabel="방문 날짜" pointerEvents="none" style={styles.dateRow}>
+                <Text style={[styles.fieldLabel, styles.inlineFieldLabel]}>방문 날짜</Text>
+                <Text style={styles.dateText}>{formatScheduleDay(date)}</Text>
+              </View>
+              <Text style={styles.fieldLabel}>예정 시간</Text>
+              <View style={styles.timeStack}>
+                <TimeSelect label="시작" value={start} onChange={setStart} />
+                <TimeSelect label="종료" value={end} onChange={setEnd} />
+              </View>
+              {timeError ? <Text style={styles.error}>{timeError}</Text> : null}
+              {saveError ? <Text style={styles.error}>{saveError}</Text> : null}
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => void submit()} style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
+                <Text style={styles.addText}>{saving ? '저장 중' : '일정 저장하기'}</Text>
+              </Pressable>
+              {schedule ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setDeleteError(null);
+                    setConfirmDelete(true);
+                  }}
+                  style={styles.secondary}>
                   <Text style={styles.secondaryText}>삭제</Text>
                 </Pressable>
-              )
-            ) : null}
-          </ScrollView>
+              ) : null}
+            </ScrollView>
+          )}
         </View>
       </View>
     </Modal>
@@ -422,5 +458,14 @@ const styles = StyleSheet.create({
   wheelSlot: { flex: 1, height: 72 },
   secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { color: palette.danger, fontFamily, fontSize: 14, fontWeight: '700' },
-  deleteRow: { gap: 8 },
+  deleteConfirm: { paddingHorizontal: 18, paddingBottom: 20, gap: 14 },
+  deleteTarget: { borderRadius: 16, backgroundColor: palette.soft, padding: 14, gap: 5 },
+  deleteTargetTitle: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '700' },
+  deleteTargetDate: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '600' },
+  deleteActions: { flexDirection: 'row', gap: 8 },
+  cancelDelete: { flex: 1, minHeight: 48, borderRadius: 14, backgroundColor: palette.soft, alignItems: 'center', justifyContent: 'center' },
+  cancelDeleteText: { color: palette.key, fontFamily, fontSize: 14, fontWeight: '700' },
+  confirmDelete: { flex: 1, minHeight: 48, borderRadius: 14, backgroundColor: palette.danger, alignItems: 'center', justifyContent: 'center' },
+  confirmDeleteText: { color: palette.surface, fontFamily, fontSize: 14, fontWeight: '700' },
+  disabled: { opacity: 0.6 },
 });
