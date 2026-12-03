@@ -2,16 +2,34 @@ import type { PropsWithChildren } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { emojiFont, fontFamily, palette } from '@/constants/design';
+import { LineIcon, type IconName } from '@/components/LineIcon';
+import { fontFamily, palette } from '@/constants/design';
 import {
   formatClock,
   formatVisitTime,
   historyBadge,
-  visitEmoji,
   visitTitles,
   type BadgeTone,
 } from '@/lib/visits';
 import type { Visit } from '@/types/domain';
+
+const visitIcons: Record<Visit['type'], IconName> = {
+  registered_mail: 'registeredMail',
+  delivery: 'delivery',
+  delivery_food: 'food',
+  guest: 'guest',
+  inspection: 'inspection',
+  unconfirmed: 'question',
+  unknown: 'alert',
+};
+
+function VisitTypeIcon({ type }: { type: Visit['type'] }) {
+  return (
+    <View style={styles.lineIcon}>
+      <LineIcon color={palette.key} name={visitIcons[type]} size={24} />
+    </View>
+  );
+}
 
 export function Screen({ children }: PropsWithChildren) {
   return (
@@ -61,9 +79,9 @@ export function PresenceToggle({
   onChange: (value: boolean) => void;
 }) {
   const options = [
-    { label: '집에 있음', value: true, emoji: '🏠' },
-    { label: '외출 중', value: false, emoji: '🚶' },
-  ];
+    { label: '집에 있음', value: true, icon: 'home' },
+    { label: '외출 중', value: false, icon: 'away' },
+  ] as const;
 
   return (
     <View style={styles.toggle}>
@@ -76,7 +94,7 @@ export function PresenceToggle({
             key={option.label}
             onPress={() => onChange(option.value)}
             style={[styles.toggleItem, selected && styles.toggleItemOn]}>
-            <Text style={styles.emoji}>{option.emoji}</Text>
+            <LineIcon color={selected ? palette.surface : palette.muted} name={option.icon} size={22} />
             <Text style={[styles.toggleLabel, selected && styles.toggleLabelOn]}>{option.label}</Text>
           </Pressable>
         );
@@ -89,7 +107,7 @@ export function RecentVisit({ visit, onPress }: { visit: Visit; onPress: () => v
   const badge = historyBadge(visit);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}>
-      <Text style={styles.emoji}>{visitEmoji[visit.type]}</Text>
+      <VisitTypeIcon type={visit.type} />
       <View style={styles.recentBody}>
         <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
         <Text style={styles.meta}>{formatVisitTime(visit.createdAt, true)}</Text>
@@ -102,7 +120,9 @@ export function RecentVisit({ visit, onPress }: { visit: Visit; onPress: () => v
 export function HistoryDelivery({ startedAt, onPress }: { startedAt: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.historyCard, pressed && styles.pressed]}>
-      <Text style={styles.emoji}>📦</Text>
+      <View style={styles.lineIcon}>
+        <LineIcon color={palette.key} name="delivery" size={24} />
+      </View>
       <View style={styles.recentBody}>
         <Text style={styles.itemTitle}>택배</Text>
         <Text style={styles.meta}>{formatClock(startedAt)}</Text>
@@ -116,7 +136,7 @@ export function HistoryVisit({ visit, onPress }: { visit: Visit; onPress: () => 
 
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.historyCard, pressed && styles.pressed]}>
-      <Text style={styles.emoji}>{visitEmoji[visit.type]}</Text>
+      <VisitTypeIcon type={visit.type} />
       <View style={styles.recentBody}>
         <Text style={styles.itemTitle}>{visitTitles[visit.type]}</Text>
         <Text style={styles.meta}>{formatClock(visit.createdAt)}</Text>
@@ -156,12 +176,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   toggleItemOn: { backgroundColor: palette.key },
-  emoji: {
-    fontFamily: emojiFont,
-    fontSize: 24,
-    backgroundColor: 'transparent',
-    lineHeight: 30,
-  },
+  lineIcon: { width: 30, alignItems: 'center', justifyContent: 'center' },
   toggleLabel: { color: palette.muted, fontFamily, fontSize: 15, fontWeight: '600' },
   toggleLabelOn: { color: palette.surface },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },

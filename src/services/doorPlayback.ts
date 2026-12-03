@@ -1,15 +1,42 @@
 import { doorStreamConfig } from '@/config/doorStream';
 
 export type DoorPhase = 'connecting' | 'playing' | 'unavailable';
+export type DoorPlayback = { hasAudio: boolean; stop: () => void };
 
 export function doorStreamUrl() {
   return doorStreamConfig.whepUrl;
 }
 
-export async function openDoorPlayback(video: HTMLVideoElement, signal: AbortSignal) {
+export async function openDoorPlayback(
+  video: HTMLVideoElement,
+  signal: AbortSignal,
+  options: { withAudio?: boolean } = {},
+): Promise<DoorPlayback> {
+  try {
+    return await openWhep(video, signal, doorStreamConfig.whepUrl, options.withAudio === true);
+  } catch (error) {
+    if (signal.aborted || doorStreamConfig.videoOnlyWhepUrl === doorStreamConfig.whepUrl) throw error;
+    return openWhep(video, signal, doorStreamConfig.videoOnlyWhepUrl, false);
+  }
+}
+
+async function openWhep(
+  video: HTMLVideoElement,
+  signal: AbortSignal,
+  url: string,
+  withAudio: boolean,
+): Promise<DoorPlayback> {
+  if (signal.aborted) throw new Error('aborted');
   const pc = new RTCPeerConnection();
+  const stream = new MediaStream();
   let resourceUrl: string | null = null;
+  let stopped = false;
   const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    signal.removeEventListener('abort', stop);
+    video.pause();
+    video.muted = true;
     pc.close();
     video.srcObject = null;
     if (!resourceUrl) return;
@@ -19,9 +46,10 @@ export async function openDoorPlayback(video: HTMLVideoElement, signal: AbortSig
 
   try {
     pc.addTransceiver('video', { direction: 'recvonly' });
+    if (withAudio) pc.addTransceiver('audio', { direction: 'recvonly' });
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    const response = await fetch(doorStreamConfig.whepUrl, {
+    const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/sdp' },
       body: offer.sdp ?? '',
@@ -29,10 +57,9 @@ export async function openDoorPlayback(video: HTMLVideoElement, signal: AbortSig
     });
     if (!response.ok) throw new Error(`whep-${response.status}`);
     const location = response.headers.get('Location');
-    if (location) resourceUrl = new URL(location, doorStreamConfig.whepUrl).toString();
+    if (location) resourceUrl = new URL(location, url).toString();
     const answer = await response.text();
     await pc.setRemoteDescription({ type: 'answer', sdp: answer });
-    const stream = new MediaStream();
     pc.getReceivers().forEach((receiver) => {
       if (receiver.track) stream.addTrack(receiver.track);
     });
@@ -49,7 +76,10 @@ export async function openDoorPlayback(video: HTMLVideoElement, signal: AbortSig
     throw error;
   }
 
-  return stop;
+  return {
+    hasAudio: withAudio && stream.getAudioTracks().some((track) => track.readyState === 'live'),
+    stop,
+  };
 }
 
 function waitForFrame(video: HTMLVideoElement, signal: AbortSignal) {

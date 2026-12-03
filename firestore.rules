@@ -74,6 +74,7 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.type in [
+          'parcel',
           'repair',
           'inspection',
           'installation',

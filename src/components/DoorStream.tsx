@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { fontFamily, palette } from '@/constants/design';
 
-export function DoorStream({ large = false }: { large?: boolean }) {
+export function DoorStream({ large = false }: { allowAudio?: boolean; large?: boolean }) {
   return (
     <View style={styles.wrap}>
       <View style={[styles.frame, large && styles.frameLarge]} />
