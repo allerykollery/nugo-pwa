@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { AuthGate } from '@/components/AuthGate';
 import { DeliveryPopup } from '@/components/DeliveryPopup';
 import { EventBanner } from '@/components/EventBanner';
 import { GalleryToast } from '@/components/GalleryToast';
@@ -20,23 +21,25 @@ export default function RootLayout() {
   return (
     <AppStateProvider>
       <PhoneStage>
-        <Tabs
-          screenOptions={{
-            headerShown: false,
-            sceneStyle: { flex: 1, minHeight: 0, backgroundColor: palette.background },
-          }}
-          tabBar={(props) => <NugoTabBar {...props} />}>
-          <Tabs.Screen name="index" options={{ title: '홈' }} />
-          <Tabs.Screen name="visits" options={{ title: '방문 기록' }} />
-          <Tabs.Screen name="schedule" options={{ title: '방문 일정' }} />
-          <Tabs.Screen name="settings" options={{ title: '설정' }} />
-          <Tabs.Screen name="monitor" options={{ href: null }} />
-          <Tabs.Screen name="visit/[id]" options={{ href: null }} />
-        </Tabs>
-        <EventBanner />
-        <VisitPopup />
-        <DeliveryPopup />
-        <GalleryToast />
+        <AuthGate>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              sceneStyle: { flex: 1, minHeight: 0, backgroundColor: palette.background },
+            }}
+            tabBar={(props) => <NugoTabBar {...props} />}>
+            <Tabs.Screen name="index" options={{ title: '홈' }} />
+            <Tabs.Screen name="visits" options={{ title: '방문 기록' }} />
+            <Tabs.Screen name="schedule" options={{ title: '방문 일정' }} />
+            <Tabs.Screen name="settings" options={{ title: '설정' }} />
+            <Tabs.Screen name="monitor" options={{ href: null }} />
+            <Tabs.Screen name="visit/[id]" options={{ href: null }} />
+          </Tabs>
+          <EventBanner />
+          <VisitPopup />
+          <DeliveryPopup />
+          <GalleryToast />
+        </AuthGate>
       </PhoneStage>
     </AppStateProvider>
   );
