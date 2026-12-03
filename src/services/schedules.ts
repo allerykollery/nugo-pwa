@@ -12,7 +12,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 
-import { daysInMonth, seoulWallToDate } from '@/lib/seoulTime';
+import { daysInMonth, seoulWallToDate, seoulYmd } from '@/lib/seoulTime';
 import { getFirebaseDb } from '@/services/firebase';
 
 export const SCHEDULE_TYPES = ['parcel', 'repair', 'inspection', 'installation', 'other'] as const;
@@ -32,6 +32,15 @@ export interface VisitSchedule {
   type: ScheduleType;
   startAt: string;
   endAt: string;
+}
+
+export function countSchedulesByDay(items: VisitSchedule[]) {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const day = seoulYmd(new Date(item.startAt));
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  return counts;
 }
 
 function isScheduleType(value: unknown): value is ScheduleType {

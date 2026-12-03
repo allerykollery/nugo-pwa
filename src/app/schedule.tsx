@@ -9,6 +9,7 @@ import { fontFamily, palette } from '@/constants/design';
 import { daysInMonth, parseSeoulSlot, seoulClockToHm, seoulHm, seoulHmToClock, seoulToday, seoulWeekdayIndex, seoulYmd, type SeoulClock } from '@/lib/seoulTime';
 import { useAppState } from '@/state/AppState';
 import {
+  countSchedulesByDay,
   removeSchedule,
   saveSchedule,
   scheduleTypeLabels,
@@ -28,6 +29,18 @@ function formatScheduleDay(date: string) {
   if (!year || !month || !day) return date;
   const weekday = WEEKDAYS[seoulWeekdayIndex(year, month, day)];
   return `${month}월 ${day}일 ${weekday}요일`;
+}
+
+function ScheduleMarkers({ active, count }: { active: boolean; count: number }) {
+  const dotCount = Math.min(count, 3);
+  return (
+    <View style={styles.markers}>
+      {Array.from({ length: dotCount }, (_, index) => (
+        <View key={index} style={[styles.dot, active && styles.dotOn]} />
+      ))}
+      {count > 3 ? <Text style={[styles.markerOverflow, active && styles.markerOverflowOn]}>+{count - 3}</Text> : null}
+    </View>
+  );
 }
 
 export default function ScheduleScreen() {
@@ -65,7 +78,7 @@ export default function ScheduleScreen() {
     );
   }, [authReady, isTeam, month, monthId, year]);
 
-  const marked = useMemo(() => new Set(items.map((item) => seoulYmd(new Date(item.startAt)))), [items]);
+  const scheduleCounts = useMemo(() => countSchedulesByDay(items), [items]);
   const dayItems = items
     .filter((item) => seoulYmd(new Date(item.startAt)) === selected)
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
@@ -124,6 +137,7 @@ export default function ScheduleScreen() {
             const day = index + 1;
             const key = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             const active = key === selected;
+            const count = scheduleCounts.get(key) ?? 0;
             return (
               <Pressable
                 accessibilityRole="button"
@@ -134,7 +148,7 @@ export default function ScheduleScreen() {
                 style={[styles.cell, focusedDay === key && styles.cellFocused]}>
                 <View style={[styles.day, active && styles.dayOn]}>
                   <Text style={[styles.dayText, active && styles.dayTextOn]}>{day}</Text>
-                  {marked.has(key) ? <View style={[styles.dot, active && styles.dotOn]} /> : <View style={styles.dotSpacer} />}
+                  <ScheduleMarkers active={active} count={count} />
                 </View>
               </Pressable>
             );
@@ -178,12 +192,12 @@ export default function ScheduleScreen() {
         schedule={editor === 'new' ? null : editor}
         visible
         onClose={() => setEditor(null)}
-        onSaved={(date) => {
+        onSaved={(date, action) => {
           const [nextYear, nextMonth] = date.split('-').map(Number);
           setYear(nextYear);
           setMonth(nextMonth);
           setSelected(date);
-          setSaved(true);
+          setSaved(action === 'save');
           setEditor(null);
         }}
       />
@@ -238,7 +252,7 @@ function ScheduleEditor({
   schedule: VisitSchedule | null;
   initialDate: string;
   onClose: () => void;
-  onSaved: (date: string) => void;
+  onSaved: (date: string, action: 'save' | 'delete') => void;
 }) {
   const { height, width } = useWindowDimensions();
   const date = schedule ? seoulYmd(new Date(schedule.startAt)) : initialDate;
@@ -282,7 +296,7 @@ function ScheduleEditor({
     setSaveError(null);
     try {
       await saveSchedule({ id: schedule?.id, title: nextTitle.trim(), type, start: startDate, end: endDate });
-      onSaved(date);
+      onSaved(date, 'save');
     } catch (error) {
       const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
       console.error('[visit_schedules:write]', code, error);
@@ -297,7 +311,7 @@ function ScheduleEditor({
     setDeleteError(null);
     try {
       await removeSchedule(schedule.id);
-      onSaved(date);
+      onSaved(date, 'delete');
     } catch {
       setDeleting(false);
       setDeleteError('일정을 삭제하지 못했어요.');
@@ -412,13 +426,15 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '14.285%', height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', outlineWidth: 0 },
   cellFocused: { boxShadow: '0 0 0 2px rgba(39, 54, 95, 0.28)' },
-  day: { width: 36, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  day: { width: '100%', maxWidth: 36, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   dayOn: { backgroundColor: palette.key },
   dayText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '700' },
   dayTextOn: { color: palette.surface },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: palette.key, marginTop: 2 },
+  markers: { height: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, marginTop: 1 },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: palette.key },
   dotOn: { backgroundColor: palette.surface },
-  dotSpacer: { width: 4, height: 4, marginTop: 2 },
+  markerOverflow: { color: palette.key, fontFamily, fontSize: 8, fontWeight: '700', lineHeight: 8, letterSpacing: -0.5 },
+  markerOverflowOn: { color: palette.surface },
   loginBlock: { gap: 8 },
   loginButton: { minHeight: 48, borderRadius: 14, backgroundColor: palette.keySoft, alignItems: 'center', justifyContent: 'center' },
   loginText: { color: palette.key, fontFamily, fontSize: 14, fontWeight: '700' },

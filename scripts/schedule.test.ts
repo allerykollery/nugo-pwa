@@ -1,7 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
 
 import { parseSeoulSlot, seoulClockToHm, seoulHm } from '../src/lib/seoulTime';
-import { mapSchedule, scheduleTypeLabels, type ScheduleType } from '../src/services/schedules';
+import { countSchedulesByDay, mapSchedule, scheduleTypeLabels, type ScheduleType, type VisitSchedule } from '../src/services/schedules';
 
 function assert(condition: unknown, message: string) {
   if (!condition) throw new Error(message);
@@ -10,14 +10,18 @@ function assert(condition: unknown, message: string) {
 const startAt = Timestamp.fromDate(new Date('2026-12-24T00:00:00Z'));
 const endAt = Timestamp.fromDate(new Date('2026-12-24T01:00:00Z'));
 const types: ScheduleType[] = ['parcel', 'repair', 'inspection', 'installation', 'other'];
+const schedules: VisitSchedule[] = [];
 
 for (const type of types) {
   const schedule = mapSchedule(type, { title: `${scheduleTypeLabels[type]} 일정`, type, startAt, endAt });
   assert(schedule?.type === type, `${type} schedule should remain readable`);
   assert(scheduleTypeLabels[type].length > 0, `${type} schedule should have a label`);
+  if (schedule) schedules.push(schedule);
 }
 
 assert(scheduleTypeLabels.parcel === '택배', 'parcel should display as 택배');
+assert(countSchedulesByDay(schedules).get('2026-12-24') === 5, '같은 날짜의 일정 개수를 모두 세어야 합니다');
+assert(countSchedulesByDay(schedules).get('2026-12-25') === undefined, '일정이 없는 날짜에는 개수가 없어야 합니다');
 
 const midnight = seoulClockToHm({ period: 'am', hour: 12, minute: 0 });
 const noon = seoulClockToHm({ period: 'pm', hour: 12, minute: 0 });
