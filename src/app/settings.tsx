@@ -41,6 +41,7 @@ export default function SettingsScreen() {
     authEmail,
     isTeam,
     signInForTeam,
+    signOutForTeam,
     retrySettings,
   } = useAppState();
   const [draftName, setDraftName] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export default function SettingsScreen() {
   const [memberName, setMemberName] = useState('');
   const [formKey, setFormKey] = useState(0);
   const [voiceLoginError, setVoiceLoginError] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const relationship = selectedRelation === '직접 입력' ? customRelation.trim() : (selectedRelation ?? '');
   const canAdd = memberName.trim().length > 0 && relationship.length > 0;
 
@@ -212,6 +214,21 @@ export default function SettingsScreen() {
             <Text style={[styles.addText, !canAdd && styles.addTextDisabled]}>추가</Text>
           </Pressable>
         </View>
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.label}>팀 계정</Text>
+        <Text style={styles.helper}>{authEmail}</Text>
+        {logoutError ? <Text style={styles.saveError}>{logoutError}</Text> : null}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setLogoutError(null);
+            void signOutForTeam().catch(() => setLogoutError('로그아웃하지 못했어요.'));
+          }}
+          style={({ pressed }) => [styles.previewButton, pressed && styles.pressed]}>
+          <Text style={styles.previewText}>로그아웃</Text>
+        </Pressable>
       </Card>
     </Screen>
   );

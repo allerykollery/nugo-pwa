@@ -3,7 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { DownloadButton } from '@/components/DownloadButton';
 import { emojiFont, fontFamily, palette } from '@/constants/design';
-import { classifyStorageError, resolveStorageDownloadUrl } from '@/services/deliveryEvents';
+import { classifyStorageError, loadStoragePhotoBlob } from '@/services/deliveryEvents';
 import { useAppState } from '@/state/AppState';
 
 type PhotoPhase = 'loading' | 'missing' | 'permission' | 'error' | 'ready';
@@ -20,29 +20,40 @@ export function StoragePhoto({
   fallbackEmoji: string;
 }) {
   const { flashGalleryToast } = useAppState();
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const [phase, setPhase] = useState<PhotoPhase>(source || waitingForUpload ? 'loading' : 'missing');
+  const [result, setResult] = useState<{
+    source: string;
+    photoUrl: string | null;
+    phase: PhotoPhase;
+  } | null>(null);
 
   useEffect(() => {
     if (!source) return;
     let cancelled = false;
-    resolveStorageDownloadUrl(source)
-      .then((url) => {
+    let objectUrl: string | null = null;
+    loadStoragePhotoBlob(source)
+      .then((blob) => {
         if (cancelled) return;
-        if (!url) {
-          setPhase('missing');
-          return;
-        }
-        setPhotoUrl(url);
-        setPhase('ready');
+        objectUrl = URL.createObjectURL(blob);
+        setResult({ source, photoUrl: objectUrl, phase: 'ready' });
       })
       .catch((error) => {
-        if (!cancelled) setPhase(classifyStorageError(error));
+        if (!cancelled) {
+          setResult({ source, photoUrl: null, phase: classifyStorageError(error) });
+        }
       });
     return () => {
       cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [source]);
+
+  const current = source && result?.source === source ? result : null;
+  const photoUrl = current?.photoUrl ?? null;
+  const phase: PhotoPhase = !source
+    ? waitingForUpload
+      ? 'loading'
+      : 'missing'
+    : current?.phase ?? 'loading';
 
   const statusText =
     phase === 'permission'
