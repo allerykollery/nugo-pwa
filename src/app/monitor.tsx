@@ -34,7 +34,7 @@ export default function MonitorScreen() {
         </Pressable>
         <Text style={styles.title}>실시간 모니터링</Text>
       </View>
-      <DoorStream large />
+      <DoorStream allowAudio large />
       {authReady && !isTeam ? (
         <View style={styles.login}>
           <Text style={styles.note}>{authEmail ? '이 계정은 실시간 응대를 볼 수 없어요.' : '실시간 응대는 팀 계정으로 로그인한 뒤에 볼 수 있어요.'}</Text>

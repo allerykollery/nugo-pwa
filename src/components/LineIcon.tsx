@@ -18,7 +18,9 @@ export type IconName =
   | 'alert'
   | 'camera'
   | 'door'
-  | 'family';
+  | 'family'
+  | 'speaker'
+  | 'speakerOff';
 
 export function LineIcon({
   name,
@@ -135,6 +137,16 @@ export function LineIcon({
           <Circle {...stroke} cx="5.5" cy="9" r="2" />
           <Circle {...stroke} cx="18.5" cy="9" r="2" />
           <Path {...stroke} d="M7.5 20a4.5 4.5 0 0 1 9 0M1.8 19a3.7 3.7 0 0 1 4.7-3.6M22.2 19a3.7 3.7 0 0 0-4.7-3.6" />
+        </>
+      ) : null}
+      {name === 'speaker' ? (
+        <>
+          <Path {...stroke} d="M4 10h4l5-4v12l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" />
+        </>
+      ) : null}
+      {name === 'speakerOff' ? (
+        <>
+          <Path {...stroke} d="M4 10h4l5-4v12l-5-4H4zM16 10l5 5M21 10l-5 5" />
         </>
       ) : null}
     </Svg>
