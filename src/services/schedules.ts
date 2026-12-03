@@ -15,10 +15,11 @@ import {
 import { daysInMonth, seoulWallToDate } from '@/lib/seoulTime';
 import { getFirebaseDb } from '@/services/firebase';
 
-export const SCHEDULE_TYPES = ['repair', 'inspection', 'installation', 'other'] as const;
+export const SCHEDULE_TYPES = ['parcel', 'repair', 'inspection', 'installation', 'other'] as const;
 export type ScheduleType = (typeof SCHEDULE_TYPES)[number];
 
 export const scheduleTypeLabels: Record<ScheduleType, string> = {
+  parcel: '택배',
   repair: '수리',
   inspection: '점검',
   installation: '설치',

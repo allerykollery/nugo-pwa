@@ -6,7 +6,7 @@ import { LineIcon } from '@/components/LineIcon';
 import { TimeWheel } from '@/components/TimeWheel';
 import { Card, Screen } from '@/components/ui';
 import { fontFamily, palette } from '@/constants/design';
-import { daysInMonth, parseSeoulSlot, seoulClockToHm, seoulHm, seoulHmToClock, seoulToday, seoulWeekdayIndex, seoulYmd, type SeoulClock, type SeoulPeriod } from '@/lib/seoulTime';
+import { daysInMonth, parseSeoulSlot, seoulClockToHm, seoulHm, seoulHmToClock, seoulToday, seoulWeekdayIndex, seoulYmd, type SeoulClock } from '@/lib/seoulTime';
 import { useAppState } from '@/state/AppState';
 import {
   removeSchedule,
@@ -19,6 +19,7 @@ import {
 } from '@/services/schedules';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const PERIODS = [0, 1];
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 1);
 const MINUTES = Array.from({ length: 12 }, (_, index) => index * 5);
 
@@ -205,7 +206,16 @@ function TimeSelect({
     <View style={styles.timeBlock}>
       <Text style={styles.timeSide}>{label}</Text>
       <View style={styles.timeControls}>
-        <PeriodSelect value={value.period} onChange={(period) => onChange({ ...value, period })} />
+        <View pointerEvents="none" style={styles.selectionBand} />
+        <View style={styles.wheelSlot}>
+          <TimeWheel
+            format={(period) => period === 0 ? '오전' : '오후'}
+            label="오전 또는 오후"
+            values={PERIODS}
+            value={value.period === 'am' ? 0 : 1}
+            onChange={(period) => onChange({ ...value, period: period === 0 ? 'am' : 'pm' })}
+          />
+        </View>
         <View style={styles.wheelSlot}>
           <TimeWheel format={(hour) => `${hour}시`} label="시" values={HOURS} value={value.hour} onChange={(hour) => onChange({ ...value, hour })} />
         </View>
@@ -213,29 +223,6 @@ function TimeSelect({
           <TimeWheel format={(minute) => `${String(minute).padStart(2, '0')}분`} label="분" values={minutes} value={value.minute} onChange={(minute) => onChange({ ...value, minute })} />
         </View>
       </View>
-    </View>
-  );
-}
-
-function PeriodSelect({ value, onChange }: { value: SeoulPeriod; onChange: (value: SeoulPeriod) => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <View style={styles.periodWrap}>
-      <Pressable accessibilityLabel="오전 또는 오후" accessibilityRole="button" onPress={() => setOpen((current) => !current)} style={styles.periodButton}>
-        <Text style={styles.periodText}>{value === 'am' ? '오전 ▼' : '오후 ▼'}</Text>
-      </Pressable>
-      {open ? (
-        <View style={styles.periodMenu}>
-          {(['am', 'pm'] as const).map((item) => {
-            const active = item === value;
-            return (
-              <Pressable accessibilityRole="button" key={item} onPress={() => { onChange(item); setOpen(false); }} style={[styles.periodItem, active && styles.optionOn]}>
-                <Text style={[styles.optionText, active && styles.optionTextOn]}>{item === 'am' ? '오전' : '오후'}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -330,7 +317,7 @@ function ScheduleEditor({
               {SCHEDULE_TYPES.map((option) => {
                 const active = type === option;
                 return (
-                  <Pressable accessibilityRole="button" key={option} onPress={() => setType(option)} style={[styles.type, active && styles.typeOn]}>
+                  <Pressable accessibilityRole="button" key={option} onPress={() => setType(option)} style={[styles.type, styles.scheduleType, active && styles.typeOn]}>
                     <Text style={[styles.typeText, active && styles.typeTextOn]}>{scheduleTypeLabels[option]}</Text>
                   </Pressable>
                 );
@@ -419,8 +406,9 @@ const styles = StyleSheet.create({
   form: { paddingHorizontal: 18, paddingBottom: 22, gap: 8 },
   fieldLabel: { color: '#687186', fontFamily, fontSize: 12, fontWeight: '700', marginTop: 6 },
   inlineFieldLabel: { marginTop: 0 },
-  types: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  types: { flexDirection: 'row', gap: 4 },
   type: { minHeight: 36, borderRadius: 999, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.soft },
+  scheduleType: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
   typeOn: { backgroundColor: palette.key },
   typeText: { color: palette.ink, fontFamily, fontSize: 13, fontWeight: '700' },
   typeTextOn: { color: palette.surface },
@@ -429,17 +417,9 @@ const styles = StyleSheet.create({
   timeStack: { gap: 12 },
   timeBlock: { gap: 6 },
   timeSide: { color: palette.ink, fontFamily, fontSize: 13, fontWeight: '700' },
-  timeControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wheelSlot: { flex: 1, height: 40 },
-  periodWrap: { width: 76, gap: 4 },
-  periodButton: { minHeight: 40, borderRadius: 12, backgroundColor: palette.soft, alignItems: 'center', justifyContent: 'center' },
-  periodText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '700' },
-  periodMenu: { borderRadius: 12, overflow: 'hidden', backgroundColor: palette.soft },
-  periodItem: { minHeight: 36, alignItems: 'center', justifyContent: 'center' },
-  option: { minHeight: 32, alignItems: 'center', justifyContent: 'center' },
-  optionOn: { backgroundColor: palette.key },
-  optionText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '700' },
-  optionTextOn: { color: palette.surface },
+  timeControls: { height: 72, flexDirection: 'row', backgroundColor: palette.soft, borderRadius: 14, overflow: 'hidden', position: 'relative' },
+  selectionBand: { position: 'absolute', top: 22, left: 0, right: 0, height: 28, backgroundColor: palette.keySoft },
+  wheelSlot: { flex: 1, height: 72 },
   secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { color: palette.danger, fontFamily, fontSize: 14, fontWeight: '700' },
   deleteRow: { gap: 8 },

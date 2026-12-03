@@ -4,7 +4,7 @@ import { deleteField, doc, getDoc, setDoc, deleteDoc, collection, query, where, 
 
 const TEAM = 'rladbstjrladbstj@naver.com';
 const OTHER = 'other@example.com';
-const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+const rules = readFileSync(process.env.FIRESTORE_RULES_PATH || new URL('../firestore.rules', import.meta.url), 'utf8');
 
 const testEnv = await initializeTestEnvironment({
   projectId: 'nugo-rules-test',
@@ -90,6 +90,11 @@ await check('other lists schedules', getDocs(monthQuery(other())), true);
 await check('other writes schedule', setDoc(doc(other(), 'visit_schedules/x'), schedule), true);
 await check('guest writes schedule', setDoc(doc(guest(), 'visit_schedules/y'), schedule), true);
 await check('team writes schedule', setDoc(doc(team(), 'visit_schedules/ok'), schedule), false);
+await check('team writes parcel schedule', setDoc(doc(team(), 'visit_schedules/parcel'), { ...schedule, title: '택배 예정', type: 'parcel' }), false);
+for (const type of ['repair', 'installation', 'other']) {
+  await check(`team keeps legacy ${type} schedule`, setDoc(doc(team(), `visit_schedules/legacy-${type}`), { ...schedule, type }), false);
+}
+await check('team rejects unknown schedule type', setDoc(doc(team(), 'visit_schedules/unknown'), { ...schedule, type: 'delivery' }), true);
 await check('team lists schedules', getDocs(monthQuery(team())), false);
 await check('team updates schedule', setDoc(doc(team(), 'visit_schedules/ok'), { title: '수정된 점검' }, { merge: true }), false);
 await check('other deletes schedule', deleteDoc(doc(other(), 'visit_schedules/ok')), true);

@@ -18,6 +18,9 @@ export function TimeWheel({
 }) {
   const drag = useRef<number | null>(null);
   const index = Math.max(0, values.indexOf(value));
+  const previous = index > 0 ? values[index - 1] : undefined;
+  const selected = values[index] ?? value;
+  const next = index < values.length - 1 ? values[index + 1] : undefined;
   const step = (delta: number) => {
     const next = values[Math.min(values.length - 1, Math.max(0, index + delta))];
     if (next !== undefined && next !== value) onChange(next);
@@ -47,19 +50,31 @@ export function TimeWheel({
         if (event.nativeEvent.actionName === 'decrement') step(-1);
       }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}>
-      <Text style={styles.text}>{format(values[index] ?? value)}</Text>
+      {previous !== undefined ? <Text style={[styles.text, styles.previous]}>{format(previous)}</Text> : null}
+      <Text style={[styles.text, styles.selected]}>{format(selected)}</Text>
+      {next !== undefined ? <Text style={[styles.text, styles.next]}>{format(next)}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wheel: {
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: palette.soft,
-    alignItems: 'center',
-    justifyContent: 'center',
+    height: 72,
+    position: 'relative',
     overflow: 'hidden',
   },
-  text: { color: palette.ink, fontFamily, fontSize: 15, fontWeight: '700' },
+  text: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 28,
+    color: palette.ink,
+    fontFamily,
+    fontSize: 15,
+    lineHeight: 28,
+    textAlign: 'center',
+  },
+  previous: { top: -6, fontWeight: '600', opacity: 0.3 },
+  selected: { top: 22, fontWeight: '700' },
+  next: { top: 50, fontWeight: '600', opacity: 0.3 },
 });

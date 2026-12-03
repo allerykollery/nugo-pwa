@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { fontFamily, palette } from '@/constants/design';
 
@@ -16,10 +16,14 @@ export function TimeWheel({
   format?: (value: number) => string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = useState(false);
   const onChangeRef = useRef(onChange);
   const valuesRef = useRef(values);
   const valueRef = useRef(value);
   const index = Math.max(0, values.indexOf(value));
+  const previous = index > 0 ? values[index - 1] : undefined;
+  const selected = values[index] ?? value;
+  const next = index < values.length - 1 ? values[index + 1] : undefined;
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -53,31 +57,31 @@ export function TimeWheel({
       aria-label={label}
       aria-valuemax={values[values.length - 1]}
       aria-valuemin={values[0]}
-      aria-valuenow={values[index]}
-      aria-valuetext={format(values[index] ?? value)}
+      aria-valuenow={selected}
+      aria-valuetext={format(selected)}
       ref={ref}
       role="spinbutton"
       style={{
         width: '100%',
-        height: 40,
-        borderRadius: 12,
-        background: palette.soft,
+        height: 72,
+        position: 'relative',
         color: palette.ink,
         fontFamily: `${fontFamily}, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`,
         fontSize: 15,
-        fontWeight: 700,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
         overflow: 'hidden',
         touchAction: 'none',
         userSelect: 'none',
+        cursor: 'ns-resize',
+        outline: 'none',
+        boxShadow: focused ? `inset 0 0 0 2px ${palette.key}` : 'none',
       }}
       tabIndex={0}
+      onBlur={() => setFocused(false)}
+      onFocus={() => setFocused(true)}
       onKeyDown={(event) => {
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
         event.preventDefault();
-        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        const delta = event.key === 'ArrowUp' ? 1 : -1;
         const next = values[Math.min(values.length - 1, Math.max(0, index + delta))];
         if (next !== undefined && next !== value) onChange(next);
       }}
@@ -100,7 +104,19 @@ export function TimeWheel({
         drag.current = null;
       }}
     >
-      {format(values[index] ?? value)}
+      {previous !== undefined ? (
+        <div aria-hidden style={{ position: 'absolute', top: -6, left: 0, right: 0, height: 28, lineHeight: '28px', textAlign: 'center', fontWeight: 600, opacity: 0.3 }}>
+          {format(previous)}
+        </div>
+      ) : null}
+      <div style={{ position: 'absolute', top: 22, left: 0, right: 0, height: 28, lineHeight: '28px', textAlign: 'center', fontWeight: 700 }}>
+        {format(selected)}
+      </div>
+      {next !== undefined ? (
+        <div aria-hidden style={{ position: 'absolute', top: 50, left: 0, right: 0, height: 28, lineHeight: '28px', textAlign: 'center', fontWeight: 600, opacity: 0.3 }}>
+          {format(next)}
+        </div>
+      ) : null}
     </div>
   );
 }
