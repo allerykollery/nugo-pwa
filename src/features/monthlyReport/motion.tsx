@@ -217,7 +217,7 @@ export function AnimatedBar({
     const animation = Animated.timing(progress, {
       toValue: 1,
       delay,
-      duration: 620,
+      duration: 720,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     });
