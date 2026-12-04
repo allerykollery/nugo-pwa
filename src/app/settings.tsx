@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -230,6 +231,17 @@ export default function SettingsScreen() {
           <Text style={styles.previewText}>로그아웃</Text>
         </Pressable>
       </Card>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/report', params: { from: 'settings', instance: String(Date.now()) } })}
+        style={({ pressed }) => [styles.reportRow, pressed && styles.pressed]}>
+        <View style={styles.reportIcon}>
+          <LineIcon color={palette.key} name="report" size={22} />
+        </View>
+        <Text style={styles.reportRowText}>월간 리포트</Text>
+        <Text style={styles.reportArrow}>›</Text>
+      </Pressable>
     </Screen>
   );
 }
@@ -438,5 +450,19 @@ const styles = StyleSheet.create({
   optionActive: { backgroundColor: palette.keySoft },
   optionText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '500' },
   optionTextActive: { color: palette.key, fontWeight: '700' },
+  reportRow: {
+    minHeight: 62,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.line,
+  },
+  reportIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.keySoft },
+  reportRowText: { flex: 1, color: palette.ink, fontFamily, fontSize: 15, fontWeight: '700' },
+  reportArrow: { color: palette.muted, fontFamily, fontSize: 24, fontWeight: '500', marginTop: -2 },
   pressed: { opacity: 0.72 },
 });

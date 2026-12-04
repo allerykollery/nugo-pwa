@@ -33,6 +33,7 @@ export default function RootLayout() {
             <Tabs.Screen name="schedule" options={{ title: '방문 일정' }} />
             <Tabs.Screen name="settings" options={{ title: '설정' }} />
             <Tabs.Screen name="monitor" options={{ href: null }} />
+            <Tabs.Screen name="report" options={{ href: null }} />
             <Tabs.Screen name="visit/[id]" options={{ href: null }} />
           </Tabs>
           <EventBanner />

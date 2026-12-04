@@ -30,6 +30,24 @@ export default function HomeScreen() {
         />
       </View>
 
+      <Pressable
+        accessibilityHint="11월 월간 리포트를 엽니다"
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/report', params: { from: 'home', instance: String(Date.now()) } })}
+        style={({ pressed }) => [styles.reportCard, pressed && styles.reportCardPressed]}>
+        <View style={styles.reportCopy}>
+          <Text style={styles.reportEyebrow}>11월 월간 리포트</Text>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={styles.reportTitle}>우리 집 현관 이야기</Text>
+          <Text style={styles.reportLink}>리포트 열기 ›</Text>
+        </View>
+        <Image
+          accessibilityElementsHidden
+          resizeMode="contain"
+          source={require('../../assets/images/report/door.png')}
+          style={styles.reportDoor}
+        />
+      </Pressable>
+
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>현재 상태</Text>
         <Card style={styles.statusCard}>
@@ -78,6 +96,22 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   brand: { alignItems: 'center', paddingTop: 2 },
   logo: { width: 86, height: 86 },
+  reportCard: {
+    minHeight: 112,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: '#472071',
+    paddingHorizontal: 18,
+    paddingVertical: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  reportCardPressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
+  reportCopy: { flex: 1, zIndex: 1 },
+  reportEyebrow: { color: '#D8F7C2', fontFamily, fontSize: 12, fontWeight: '700' },
+  reportTitle: { color: '#FFFFFF', fontFamily, fontSize: 18, fontWeight: '800', marginTop: 6 },
+  reportLink: { color: '#E8DEF2', fontFamily, fontSize: 12, fontWeight: '600', marginTop: 11 },
+  reportDoor: { width: 94, height: 100, marginRight: -2, marginVertical: -8 },
   section: { gap: 10 },
   sectionHeader: {
     minHeight: 24,
