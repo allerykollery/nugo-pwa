@@ -19,6 +19,7 @@ export type IconName =
   | 'camera'
   | 'door'
   | 'family'
+  | 'report'
   | 'speaker'
   | 'speakerOff';
 
@@ -137,6 +138,11 @@ export function LineIcon({
           <Circle {...stroke} cx="5.5" cy="9" r="2" />
           <Circle {...stroke} cx="18.5" cy="9" r="2" />
           <Path {...stroke} d="M7.5 20a4.5 4.5 0 0 1 9 0M1.8 19a3.7 3.7 0 0 1 4.7-3.6M22.2 19a3.7 3.7 0 0 0-4.7-3.6" />
+        </>
+      ) : null}
+      {name === 'report' ? (
+        <>
+          <Path {...stroke} d="M5 20V10M12 20V4M19 20v-7M3 20h18" />
         </>
       ) : null}
       {name === 'speaker' ? (
