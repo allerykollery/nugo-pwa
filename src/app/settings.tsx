@@ -216,17 +216,6 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push({ pathname: '/report', params: { from: 'settings', instance: String(Date.now()) } })}
-        style={({ pressed }) => [styles.reportRow, pressed && styles.pressed]}>
-        <View style={styles.reportIcon}>
-          <LineIcon color={palette.key} name="report" size={22} />
-        </View>
-        <Text style={styles.reportRowText}>월간 리포트</Text>
-        <Text style={styles.reportArrow}>›</Text>
-      </Pressable>
-
       <Card style={styles.card}>
         <Text style={styles.label}>팀 계정</Text>
         <Text style={styles.helper}>{authEmail}</Text>
@@ -241,6 +230,17 @@ export default function SettingsScreen() {
           <Text style={styles.previewText}>로그아웃</Text>
         </Pressable>
       </Card>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/report', params: { from: 'settings', instance: String(Date.now()) } })}
+        style={({ pressed }) => [styles.reportRow, pressed && styles.pressed]}>
+        <View style={styles.reportIcon}>
+          <LineIcon color={palette.key} name="report" size={22} />
+        </View>
+        <Text style={styles.reportRowText}>월간 리포트</Text>
+        <Text style={styles.reportArrow}>›</Text>
+      </Pressable>
 
       <Card style={styles.card}>
         <Text style={styles.label}>방문 알림</Text>

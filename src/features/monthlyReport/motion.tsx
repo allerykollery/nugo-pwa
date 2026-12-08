@@ -3,9 +3,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  Text,
   type StyleProp,
-  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 
@@ -25,57 +23,6 @@ export function useReducedMotion() {
   }, []);
 
   return reduced;
-}
-
-export function useFirstMotion(reduced: boolean, delay = 1000) {
-  const [active, setActive] = useState(false);
-
-  useEffect(() => {
-    if (reduced) return;
-    const timer = setTimeout(() => setActive(true), delay);
-    return () => clearTimeout(timer);
-  }, [delay, reduced]);
-
-  return reduced || active;
-}
-
-export function CountUp({
-  active,
-  reduced,
-  value,
-  duration = 720,
-  style,
-}: {
-  active: boolean;
-  reduced: boolean;
-  value: number;
-  duration?: number;
-  style?: StyleProp<TextStyle>;
-}) {
-  const [shown, setShown] = useState(0);
-
-  useEffect(() => {
-    if (reduced || !active) return;
-    let frame = 0;
-    let start: number | null = null;
-    let cancelled = false;
-    const tick = (now: number) => {
-      if (cancelled) return;
-      if (start == null) start = now;
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - (1 - progress) ** 3;
-      setShown(Math.round(value * eased));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(frame);
-    };
-  }, [active, duration, reduced, value]);
-
-  const display = reduced ? value : active ? shown : 0;
-  return <Text style={style}>{display}</Text>;
 }
 
 export function Reveal({

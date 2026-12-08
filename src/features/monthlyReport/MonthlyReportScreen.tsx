@@ -1,4 +1,4 @@
-import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
   createContext,
   useCallback,
@@ -16,7 +16,7 @@ import {
   Text,
   View,
   type StyleProp,
-  type TextStyle,
+  type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -31,13 +31,10 @@ import {
 } from '@/features/monthlyReport/data';
 import {
   AnimatedBar,
-  CountUp,
   ObjectMotion,
   Reveal,
-  useFirstMotion,
   useReducedMotion,
 } from '@/features/monthlyReport/motion';
-import { visitTitles } from '@/lib/visits';
 
 const reportImages = {
   door: require('../../../assets/images/report/door.png'),
@@ -62,35 +59,9 @@ const MotionRegistry = createContext<MotionRegistryValue | null>(null);
 
 export function MonthlyReportScreen() {
   const params = useLocalSearchParams<{ from?: string; instance?: string }>();
-  const focused = useIsFocused();
-  const reducedMotion = useReducedMotion();
-  const reduced = reducedMotion === true;
-
-  if (!focused) {
-    return <SafeAreaView edges={['top']} style={styles.safeArea} />;
-  }
-
-  return (
-    <MonthlyReportSession
-      from={params.from}
-      instance={String(params.instance ?? 'open')}
-      key={String(params.instance ?? 'open')}
-      reduced={reduced}
-    />
-  );
-}
-
-function MonthlyReportSession({
-  from,
-  instance,
-  reduced,
-}: {
-  from?: string;
-  instance: string;
-  reduced: boolean;
-}) {
   const [monthId, setMonthId] = useState<ReportMonthId>('2026-11');
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
+  const reducedMotion = useReducedMotion();
   const scrollRef = useRef<ScrollView>(null);
   const viewportRef = useRef<View>(null);
   const viewportBounds = useRef<ViewportBounds>({ top: 0, bottom: 0 });
@@ -98,6 +69,7 @@ function MonthlyReportSession({
   const reportData = getMonthlyReport(monthId);
   const report = reportData && reportData.totalVisits > 0 ? reportData : null;
   const monthOption = reportMonthOptions.find((option) => option.id === monthId);
+  const animationKey = monthId;
 
   const requestMotionCheck = useCallback(() => {
     for (const check of motionChecks.current) check();
@@ -128,14 +100,20 @@ function MonthlyReportSession({
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
 
+  const reduced = reducedMotion === true;
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [params.instance]);
+
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <View style={styles.header}>
         <Pressable
-          accessibilityLabel={`${from === 'settings' ? '설정' : '홈'}으로 돌아가기`}
+          accessibilityLabel={`${params.from === 'settings' ? '설정' : '홈'}으로 돌아가기`}
           accessibilityRole="button"
           hitSlop={10}
-          onPress={() => router.replace(from === 'settings' ? '/settings' : '/')}
+          onPress={() => router.replace(params.from === 'settings' ? '/settings' : '/')}
           style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
           <LineIcon color={palette.ink} name="back" size={24} />
         </Pressable>
@@ -176,14 +154,17 @@ function MonthlyReportSession({
         <MotionRegistry.Provider value={motionRegistry}>
           <ScrollView
             contentContainerStyle={styles.reportContent}
-            key={`${monthId}:${instance}`}
+            key={animationKey}
             onContentSizeChange={requestMotionCheck}
             onScroll={requestMotionCheck}
             ref={scrollRef}
             scrollEventThrottle={32}
             showsVerticalScrollIndicator={false}>
+          <View style={styles.samplePill}>
+            <Text style={styles.samplePillText}>예시 데이터</Text>
+          </View>
           {report ? (
-            <View key={monthId}>
+            <View key={animationKey}>
               <VisitSection data={report} reduced={reduced} />
               <DeliverySection data={report} reduced={reduced} />
               <PatternSection data={report} reduced={reduced} />
@@ -208,38 +189,37 @@ function MonthlyReportSession({
   );
 }
 
-function SectionMotion({
+function MotionInView({
   children,
+  minimumVisible,
   onActivate,
   reduced,
-  title,
-  titleStyle,
-  trailing,
+  style,
+  visibleRatio = 0.5,
 }: {
   children: (active: boolean) => ReactNode;
+  minimumVisible?: number;
   onActivate?: () => void;
   reduced: boolean;
-  title: string;
-  titleStyle?: StyleProp<TextStyle>;
-  trailing?: (active: boolean) => ReactNode;
+  style?: StyleProp<ViewStyle>;
+  visibleRatio?: number;
 }) {
   const registry = useContext(MotionRegistry);
-  const titleRef = useRef<View>(null);
+  const viewRef = useRef<View>(null);
   const [seen, setSeen] = useState(false);
-  const active = reduced || seen;
 
   const checkVisibility = useCallback(() => {
     if (seen || reduced || !registry) return;
-    titleRef.current?.measureInWindow((_x, y) => {
+    viewRef.current?.measureInWindow((_x, y, _width, height) => {
       const bounds = registry.getBounds();
-      const viewportHeight = Math.max(1, bounds.bottom - bounds.top);
-      const offset = y - bounds.top;
-      if (y < bounds.bottom && offset <= viewportHeight * 0.65) {
+      const visibleHeight = Math.min(y + height, bounds.bottom) - Math.max(y, bounds.top);
+      const requiredVisible = Math.min(height, minimumVisible ?? Math.min(height * visibleRatio, 120));
+      if (visibleHeight >= requiredVisible) {
         setSeen(true);
         onActivate?.();
       }
     });
-  }, [onActivate, reduced, registry, seen]);
+  }, [minimumVisible, onActivate, reduced, registry, seen, visibleRatio]);
 
   useEffect(() => {
     if (!registry) return;
@@ -249,15 +229,9 @@ function SectionMotion({
   }, [checkVisibility, registry]);
 
   return (
-    <>
-      <View onLayout={registry?.requestCheck} style={trailing ? styles.dwellHeading : undefined}>
-        <View collapsable={false} ref={titleRef} style={trailing ? styles.dwellTitleWrap : undefined}>
-          <Text style={titleStyle ?? styles.sectionTitle}>{title}</Text>
-        </View>
-        {trailing ? trailing(active) : null}
-      </View>
-      {children(active)}
-    </>
+    <View collapsable={false} onLayout={registry?.requestCheck} ref={viewRef} style={style}>
+      {children(reduced || seen)}
+    </View>
   );
 }
 
@@ -265,36 +239,43 @@ function VisitSection({
   data,
   reduced,
 }: ReportSectionProps) {
-  const heroActive = useFirstMotion(reduced, 1000);
   const totalVisits = Math.max(data.totalVisits, 1);
   return (
     <View>
       <View style={[styles.hero, styles.lavenderHero]}>
         <Text style={[styles.eyebrow, styles.purpleText]}>우리 집에 온 방문</Text>
         <Text style={styles.heroTitle}>똑똑, 누가 왔을까?</Text>
-        <Text style={styles.heroStatement}>이번 달 방문이</Text>
         <View style={styles.heroMetricRow}>
-          <Text style={[styles.giantNumber, styles.purpleText, !reduced && !heroActive && styles.pendingMetric]}>
-            <CountUp active={heroActive} reduced={reduced} value={data.totalVisits} />
+          <Text style={[styles.giantNumber, styles.purpleText]}>
+            {data.totalVisits}
             <Text style={styles.giantUnit}>번</Text>
           </Text>
-          <ObjectMotion active={heroActive} reduced={reduced} style={styles.doorObject} variant="door">
-            <Image accessibilityLabel="현관문 오브젝트" resizeMode="contain" source={reportImages.door} style={styles.fillImage} />
-          </ObjectMotion>
+          <MotionInView reduced={reduced} style={styles.doorObject}>
+            {(active) => (
+              <ObjectMotion active={active} reduced={reduced} style={styles.fillMotion} variant="door">
+                <Image accessibilityLabel="현관문 오브젝트" resizeMode="contain" source={reportImages.door} style={styles.fillImage} />
+              </ObjectMotion>
+            )}
+          </MotionInView>
         </View>
-        <Text style={styles.heroStatement}>있었어요.</Text>
+        <Text style={styles.heroStatement}>초인종이 울렸어요.</Text>
         <Text style={[styles.periodCopy, styles.purpleText]}>
           {data.shortMonthLabel} 1일부터 말일까지의 방문이에요.
         </Text>
         <SectionCurve />
       </View>
       <View style={styles.whiteSection}>
-        <SectionMotion reduced={reduced} title="어떤 방문이 많았을까?">
-          {(active) => (
-            <View style={styles.barList}>
-              {data.visitTypes.map((item, index) => (
-                <View key={item.label} style={styles.barRow}>
-                  <Text numberOfLines={2} style={styles.barLabel}>{item.label}</Text>
+        <Text style={styles.sectionTitle}>어떤 방문이 많았을까?</Text>
+        <View style={styles.barList}>
+          {data.visitTypes.map((item, index) => (
+            <MotionInView
+              key={item.label}
+              reduced={reduced}
+              style={styles.barRow}
+              visibleRatio={0.9}>
+              {(active) => (
+                <>
+                  <Text style={styles.barLabel}>{item.label}</Text>
                   <View style={styles.barTrack}>
                     <AnimatedBar
                       active={active}
@@ -305,11 +286,11 @@ function VisitSection({
                     />
                   </View>
                   <Text style={styles.barValue}>{item.value}건</Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </SectionMotion>
+                </>
+              )}
+            </MotionInView>
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -326,69 +307,73 @@ function DeliverySection({
     <View>
       <View style={[styles.hero, styles.heroFlat, styles.peachHero]}>
         <Text style={[styles.eyebrow, styles.brownText]}>택배와 등기</Text>
-        <SectionMotion reduced={reduced} title="택배가 더 자주 왔어요" titleStyle={styles.heroTitle}>
+        <Text style={styles.heroTitle}>택배가 더 자주 왔어요</Text>
+        <View style={styles.heroMetricRow}>
+          <Text style={[styles.giantNumber, styles.brownText]}>
+            {difference > 0 ? '+' : ''}
+            {difference}
+            <Text style={styles.giantUnit}>건</Text>
+          </Text>
+          <MotionInView reduced={reduced} style={styles.parcelObject}>
+            {(active) => (
+              <ObjectMotion active={active} reduced={reduced} style={styles.fillMotion} variant="parcel">
+                <Image accessibilityLabel="택배 상자 오브젝트" resizeMode="contain" source={reportImages.parcel} style={styles.fillImage} />
+              </ObjectMotion>
+            )}
+          </MotionInView>
+        </View>
+        <Text style={styles.heroStatement}>지난달보다 늘었어요.</Text>
+        <MotionInView reduced={reduced} style={styles.compareList}>
           {(active) => (
             <>
-              <View style={styles.heroMetricRow}>
-                <Text style={[styles.giantNumber, styles.brownText, !reduced && !active && styles.pendingMetric]}>
-                  {difference > 0 ? '+' : ''}
-                  <CountUp active={active} reduced={reduced} value={Math.abs(difference)} />
-                  <Text style={styles.giantUnit}>건</Text>
-                </Text>
-                <ObjectMotion active={active} reduced={reduced} style={styles.parcelObject} variant="parcel">
-                  <Image accessibilityLabel="택배 상자 오브젝트" resizeMode="contain" source={reportImages.parcel} style={styles.fillImage} />
-                </ObjectMotion>
-              </View>
-              <Text style={styles.heroStatement}>지난달보다 늘었어요.</Text>
-              <View style={styles.compareList}>
-                {[
-                  [data.previousMonthLabel, data.previousParcels, '#EFA66D'],
-                  [data.shortMonthLabel, data.parcels, '#8D3E2A'],
-                ].map(([label, value, color], index) => (
-                  <View key={String(label)} style={styles.compareRow}>
-                    <Text style={styles.compareLabel}>{label}</Text>
-                    <View style={styles.compareTrack}>
-                      <AnimatedBar
-                        active={active}
-                        color={String(color)}
-                        delay={80 + index * 130}
-                        percent={(Number(value) / maxParcels) * 100}
-                        reduced={reduced}
-                      />
-                    </View>
-                    <Text style={styles.compareValue}>{value}건</Text>
+              {[
+                [data.previousMonthLabel, data.previousParcels, '#EFA66D'],
+                [data.shortMonthLabel, data.parcels, '#8D3E2A'],
+              ].map(([label, value, color], index) => (
+                <View key={String(label)} style={styles.compareRow}>
+                  <Text style={styles.compareLabel}>{label}</Text>
+                  <View style={styles.compareTrack}>
+                    <AnimatedBar
+                      active={active}
+                      color={String(color)}
+                      delay={80 + index * 130}
+                      percent={(Number(value) / maxParcels) * 100}
+                      reduced={reduced}
+                    />
                   </View>
-                ))}
-              </View>
+                  <Text style={styles.compareValue}>{value}건</Text>
+                </View>
+              ))}
             </>
           )}
-        </SectionMotion>
+        </MotionInView>
       </View>
       <View style={styles.whiteSection}>
-        <SectionMotion reduced={reduced} title="이번 달 받은 등기">
+        <Text style={styles.sectionTitle}>이번 달 받은 등기</Text>
+        <View style={styles.registeredRow}>
+          <Text style={[styles.mediumMetric, styles.brownText]}>
+            {data.registeredTotal}통 중 {data.registeredReceived}통
+          </Text>
+          <MotionInView reduced={reduced} style={styles.envelopeObject}>
+            {(active) => (
+              <ObjectMotion active={active} reduced={reduced} style={styles.fillMotion} variant="pop">
+                <Image accessibilityLabel="등기 봉투 오브젝트" resizeMode="contain" source={reportImages.envelope} style={styles.fillImage} />
+              </ObjectMotion>
+            )}
+          </MotionInView>
+        </View>
+        <MotionInView reduced={reduced} style={styles.receiptTrack}>
           {(active) => (
-            <>
-              <View style={styles.registeredRow}>
-                <Text style={[styles.mediumMetric, styles.brownText]}>
-                  {data.registeredTotal}통 중 {data.registeredReceived}통
-                </Text>
-                <ObjectMotion active={active} reduced={reduced} style={styles.envelopeObject} variant="pop">
-                  <Image accessibilityLabel="등기 봉투 오브젝트" resizeMode="contain" source={reportImages.envelope} style={styles.fillImage} />
-                </ObjectMotion>
-              </View>
-              <View style={styles.receiptTrack}>
-                <AnimatedBar
-                  active={active}
-                  color="#E98472"
-                  delay={80}
-                  percent={receiptRate}
-                  reduced={reduced}
-                />
-              </View>
-              <Text style={[styles.rateText, styles.brownText]}>수령률 {receiptRate}%</Text>
-            </>
+            <AnimatedBar
+              active={active}
+              color="#E98472"
+              delay={80}
+              percent={receiptRate}
+              reduced={reduced}
+            />
           )}
-        </SectionMotion>
+        </MotionInView>
+        <Text style={[styles.rateText, styles.brownText]}>수령률 {receiptRate}%</Text>
       </View>
     </View>
   );
@@ -402,52 +387,39 @@ function PatternSection({
     <View>
       <View style={[styles.hero, styles.heroFlat, styles.aquaHero]}>
         <Text style={[styles.eyebrow, styles.tealText]}>방문의 패턴</Text>
-        <SectionMotion reduced={reduced} title="가스 점검이 왔어요" titleStyle={styles.heroTitle}>
-          {(active) => (
-            <>
-              <View style={styles.heroMetricRow}>
-                <Text style={[styles.giantNumber, styles.tealText, !reduced && !active && styles.pendingMetric]}>
-                  <CountUp active={active} reduced={reduced} value={data.inspectionVisits} />
-                  <Text style={styles.giantUnit}>건</Text>
-                </Text>
-                <ObjectMotion active={active} reduced={reduced} style={styles.wrenchObject} variant="pop">
-                  <Image accessibilityLabel="점검 공구 오브젝트" resizeMode="contain" source={reportImages.wrench} style={styles.fillImage} />
-                </ObjectMotion>
-              </View>
-              <Text style={styles.heroStatement}>{visitTitles.inspection}</Text>
-              <View style={styles.unknownCard}>
-                <View>
-                  <Text style={styles.unknownLabel}>{visitTitles.repair}</Text>
-                  <Text style={styles.unknownCopy}>방문 기록과 같은 유형으로 집계했어요.</Text>
-                </View>
-                <Text style={[styles.unknownValue, styles.tealText]}>{data.repairVisits}건</Text>
-              </View>
-              <View style={[styles.unknownCard, styles.unknownCardFollow]}>
-                <View>
-                  <Text style={styles.unknownLabel}>방문 목적 미확인</Text>
-                  <Text style={styles.unknownCopy}>유형과 별도로 집계한 기록</Text>
-                </View>
-                <Text style={[styles.unknownValue, styles.tealText]}>{data.unconfirmedVisits}건</Text>
-              </View>
-            </>
-          )}
-        </SectionMotion>
+        <Text style={styles.heroTitle}>가스 점검이 왔어요</Text>
+        <View style={styles.heroMetricRow}>
+          <Text style={[styles.giantNumber, styles.tealText]}>
+            {data.inspectionVisits}
+            <Text style={styles.giantUnit}>건</Text>
+          </Text>
+          <MotionInView reduced={reduced} style={styles.wrenchObject}>
+            {(active) => (
+              <ObjectMotion active={active} reduced={reduced} style={styles.fillMotion} variant="pop">
+                <Image accessibilityLabel="점검 공구 오브젝트" resizeMode="contain" source={reportImages.wrench} style={styles.fillImage} />
+              </ObjectMotion>
+            )}
+          </MotionInView>
+        </View>
+        <Text style={styles.heroStatement}>이번 달 점검 방문</Text>
+        <View style={styles.unknownCard}>
+          <View>
+            <Text style={styles.unknownLabel}>방문 목적 미확인</Text>
+            <Text style={styles.unknownCopy}>유형과 별도로 집계한 기록</Text>
+          </View>
+          <Text style={[styles.unknownValue, styles.tealText]}>{data.unconfirmedVisits}건</Text>
+        </View>
       </View>
       <View style={styles.whiteSection}>
-        <SectionMotion reduced={reduced} title="언제 많이 찾아왔을까?">
-          {(active) => (
-            <>
-              <Reveal active={active} delay={0} reduced={reduced} style={styles.patternCard}>
-                <Text style={styles.patternLabel}>방문이 가장 많은 요일</Text>
-                <Text style={[styles.patternValue, styles.tealText]}>{data.busiestWeekday}</Text>
-              </Reveal>
-              <Reveal active={active} delay={160} reduced={reduced} style={[styles.patternCard, styles.patternCardLavender]}>
-                <Text style={styles.patternLabel}>방문이 가장 많은 시간대</Text>
-                <Text style={[styles.patternValue, styles.tealText]}>{data.busiestTime}</Text>
-              </Reveal>
-            </>
-          )}
-        </SectionMotion>
+        <Text style={styles.sectionTitle}>언제 많이 찾아왔을까?</Text>
+        <View style={styles.patternCard}>
+          <Text style={styles.patternLabel}>방문이 가장 많은 요일</Text>
+          <Text style={[styles.patternValue, styles.tealText]}>{data.busiestWeekday}</Text>
+        </View>
+        <View style={[styles.patternCard, styles.patternCardLavender]}>
+          <Text style={styles.patternLabel}>방문이 가장 많은 시간대</Text>
+          <Text style={[styles.patternValue, styles.tealText]}>{data.busiestTime}</Text>
+        </View>
       </View>
     </View>
   );
@@ -461,44 +433,42 @@ function BusySection({
     <View>
       <View style={[styles.hero, styles.heroFlat, styles.pinkHero]}>
         <Text style={[styles.eyebrow, styles.roseText]}>바쁜 날과 외출한 날</Text>
-        <SectionMotion reduced={reduced} title="가장 바빴던 하루" titleStyle={styles.heroTitle}>
-          {(active) => (
-            <>
-              <View style={styles.heroMetricRow}>
-                <Text style={[styles.dateMetric, styles.roseText]}>{data.busiestDateNumber}</Text>
-                <ObjectMotion active={active} reduced={reduced} style={styles.calendarObject} variant="calendar">
-                  <Image accessibilityLabel="달력 오브젝트" resizeMode="contain" source={reportImages.calendar} style={styles.fillImage} />
-                </ObjectMotion>
-              </View>
-              <Text style={styles.heroStatement}>{data.busiestDateLabel}</Text>
-              <Text style={[styles.periodCopy, styles.roseText]}>
-                이날 하루에 방문이 {data.busiestVisits}번 있었어요.
-              </Text>
-            </>
-          )}
-        </SectionMotion>
+        <Text style={styles.heroTitle}>가장 바빴던 하루</Text>
+        <View style={styles.heroMetricRow}>
+          <Text style={[styles.dateMetric, styles.roseText]}>{data.busiestDateNumber}</Text>
+          <MotionInView reduced={reduced} style={styles.calendarObject}>
+            {(active) => (
+              <ObjectMotion active={active} reduced={reduced} style={styles.fillMotion} variant="calendar">
+                <Image accessibilityLabel="달력 오브젝트" resizeMode="contain" source={reportImages.calendar} style={styles.fillImage} />
+              </ObjectMotion>
+            )}
+          </MotionInView>
+        </View>
+        <Text style={styles.heroStatement}>{data.busiestDateLabel}</Text>
+        <Text style={[styles.periodCopy, styles.roseText]}>
+          이날 하루에 초인종이 {data.busiestDoorbells}번 울렸어요.
+        </Text>
       </View>
       <View style={styles.whiteSection}>
-        <SectionMotion reduced={reduced} title="집을 비운 사이">
-          {(active) => (
-            <>
-              <View style={styles.awayMetricRow}>
-                <View>
-                  <Text style={[styles.mediumMetric, styles.roseText]}>{data.awayVisits}번</Text>
-                  <Text style={styles.awayCopy}>외출 중 방문이 있었어요.</Text>
-                </View>
-                <ObjectMotion active={active} reduced={reduced} style={styles.keysObject} variant="pop">
-                  <Image accessibilityLabel="열쇠 오브젝트" resizeMode="contain" source={reportImages.keys} style={styles.fillImage} />
-                </ObjectMotion>
-              </View>
-              <View style={styles.divider} />
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>그중 누고가 대신 응대한 방문</Text>
-                <Text style={[styles.summaryValue, styles.roseText]}>{data.handledAwayVisits}건</Text>
-              </View>
-            </>
-          )}
-        </SectionMotion>
+        <Text style={styles.sectionTitle}>집을 비운 사이</Text>
+        <View style={styles.awayMetricRow}>
+          <View>
+            <Text style={[styles.mediumMetric, styles.roseText]}>{data.awayVisits}번</Text>
+            <Text style={styles.awayCopy}>외출 중 방문이 있었어요.</Text>
+          </View>
+          <MotionInView reduced={reduced} style={styles.keysObject}>
+            {(active) => (
+              <ObjectMotion active={active} reduced={reduced} style={styles.fillMotion} variant="pop">
+                <Image accessibilityLabel="열쇠 오브젝트" resizeMode="contain" source={reportImages.keys} style={styles.fillImage} />
+              </ObjectMotion>
+            )}
+          </MotionInView>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryLabel}>그중 누고가 대신 응대한 방문</Text>
+          <Text style={[styles.summaryValue, styles.roseText]}>{data.handledAwayVisits}건</Text>
+        </View>
       </View>
     </View>
   );
@@ -516,74 +486,69 @@ function ResponseSection({
     <View>
       <View style={[styles.hero, styles.mintHero]}>
         <Text style={[styles.eyebrow, styles.deepTealText]}>누고와 보낸 시간</Text>
-        <SectionMotion
+        <Text style={styles.heroTitle}>누고가 혼자 마친 응대</Text>
+        <MotionInView
+          minimumVisible={170}
           onActivate={activateResponse}
           reduced={reduced}
-          title="누고가 혼자 마친 응대"
-          titleStyle={styles.heroTitle}>
+          style={styles.responseVisualRow}>
           {(active) => (
             <>
-              <View style={styles.responseVisualRow}>
-                <SegmentRing active={active} data={data} reduced={reduced} />
-                <View style={styles.bubbleStage}>
-                  <ObjectMotion active={active} delay={140} reduced={reduced} style={styles.purpleBubble} variant="bubble">
-                    <Image accessibilityLabel="보라색 말풍선 오브젝트" resizeMode="contain" source={reportImages.bubblePurple} style={styles.fillImage} />
-                  </ObjectMotion>
-                  <ObjectMotion active={active} delay={260} reduced={reduced} style={styles.mintBubble} variant="bubble">
-                    <Image accessibilityLabel="민트색 말풍선 오브젝트" resizeMode="contain" source={reportImages.bubbleMint} style={styles.fillImage} />
-                  </ObjectMotion>
-                </View>
+              <SegmentRing active={active} data={data} reduced={reduced} />
+              <View style={styles.bubbleStage}>
+                <ObjectMotion active={active} delay={140} reduced={reduced} style={styles.purpleBubble} variant="bubble">
+                  <Image accessibilityLabel="보라색 말풍선 오브젝트" resizeMode="contain" source={reportImages.bubblePurple} style={styles.fillImage} />
+                </ObjectMotion>
+                <ObjectMotion active={active} delay={260} reduced={reduced} style={styles.mintBubble} variant="bubble">
+                  <Image accessibilityLabel="민트색 말풍선 오브젝트" resizeMode="contain" source={reportImages.bubbleMint} style={styles.fillImage} />
+                </ObjectMotion>
               </View>
-              <Reveal active={responseActive} delay={1020} reduced={reduced} style={styles.responseDetails}>
-                <View style={styles.legendRow}>
-                  <LegendDot color="#0D6255" label={`누고 단독 ${data.soloResponses}건`} />
-                  <LegendDot color="#B786D3" label={`직접 개입 ${data.interventionResponses}건`} />
-                </View>
-                <View style={styles.timeCard}>
-                  <View style={styles.timeColumn}>
-                    <Text style={styles.timeLabel}>절약한 시간</Text>
-                    <Text style={[styles.timeValue, styles.deepTealText]}>약 {data.savedMinutes}분</Text>
-                  </View>
-                  <View style={styles.timeDivider} />
-                  <View style={styles.timeColumn}>
-                    <Text style={styles.timeLabel}>총 응대</Text>
-                    <Text style={[styles.timeValue, styles.deepTealText]}>{data.responseMinutes}분</Text>
-                  </View>
-                </View>
-                <Text style={styles.estimateCopy}>
-                  단독 응대 {data.soloResponses}건 × 건당 2분으로 추정했어요.
-                </Text>
-              </Reveal>
             </>
           )}
-        </SectionMotion>
+        </MotionInView>
+        <Reveal active={responseActive} delay={1020} reduced={reduced} style={styles.responseDetails}>
+          <View style={styles.legendRow}>
+            <LegendDot color="#0D6255" label={`누고 단독 ${data.soloResponses}건`} />
+            <LegendDot color="#B786D3" label={`직접 개입 ${data.interventionResponses}건`} />
+          </View>
+          <View style={styles.timeCard}>
+            <View style={styles.timeColumn}>
+              <Text style={styles.timeLabel}>절약한 시간</Text>
+              <Text style={[styles.timeValue, styles.deepTealText]}>약 {data.savedMinutes}분</Text>
+            </View>
+            <View style={styles.timeDivider} />
+            <View style={styles.timeColumn}>
+              <Text style={styles.timeLabel}>총 응대</Text>
+              <Text style={[styles.timeValue, styles.deepTealText]}>{data.responseMinutes}분</Text>
+            </View>
+          </View>
+          <Text style={styles.estimateCopy}>
+            단독 응대 {data.soloResponses}건 × 건당 2분으로 추정했어요.
+          </Text>
+        </Reveal>
         <SectionCurve />
       </View>
       <View style={styles.whiteSection}>
-        <SectionMotion
-          reduced={reduced}
-          title="방문자가 현관 앞에 머문 시간"
-          titleStyle={[styles.sectionTitle, styles.dwellTitle]}
-          trailing={(active) => (
-            <ObjectMotion active={active} reduced={reduced} style={styles.stopwatchObject} variant="pop">
-              <Image accessibilityLabel="스톱워치 오브젝트" resizeMode="contain" source={reportImages.stopwatch} style={styles.fillImage} />
-            </ObjectMotion>
-          )}>
-          {() => (
-            <>
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>방문자 평균 체류 시간</Text>
-                <Text style={[styles.summaryValue, styles.deepTealText]}>{data.averageStaySeconds}초</Text>
-              </View>
-              <View style={styles.divider} />
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>2분 이상 머문 방문</Text>
-                <Text style={[styles.summaryValue, styles.deepTealText]}>{data.longStayVisits}건</Text>
-              </View>
-              <Text style={styles.footnote}>움직임 시작부터 종료까지의 기록이에요.</Text>
-            </>
-          )}
-        </SectionMotion>
+        <View style={styles.dwellHeading}>
+          <Text style={[styles.sectionTitle, styles.dwellTitle]}>방문자가 현관 앞에 머문 시간</Text>
+          <MotionInView reduced={reduced} style={styles.stopwatchObject}>
+            {(active) => (
+              <ObjectMotion active={active} reduced={reduced} style={styles.fillMotion} variant="pop">
+                <Image accessibilityLabel="스톱워치 오브젝트" resizeMode="contain" source={reportImages.stopwatch} style={styles.fillImage} />
+              </ObjectMotion>
+            )}
+          </MotionInView>
+        </View>
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryLabel}>방문자 평균 체류 시간</Text>
+          <Text style={[styles.summaryValue, styles.deepTealText]}>{data.averageStaySeconds}초</Text>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryLabel}>2분 이상 머문 방문</Text>
+          <Text style={[styles.summaryValue, styles.deepTealText]}>{data.longStayVisits}건</Text>
+        </View>
+        <Text style={styles.footnote}>움직임 시작부터 종료까지의 기록이에요.</Text>
       </View>
     </View>
   );
@@ -743,6 +708,16 @@ const styles = StyleSheet.create({
   monthOptionTextSelected: { color: '#5B2A91', fontWeight: '800' },
   scrollViewport: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFDFC' },
   reportContent: { flexGrow: 1, backgroundColor: '#FFFDFC', paddingBottom: 28 },
+  samplePill: {
+    alignSelf: 'flex-start',
+    marginLeft: 24,
+    marginVertical: 12,
+    borderRadius: 999,
+    backgroundColor: '#F0EEF6',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+  },
+  samplePillText: { color: '#716B7D', fontFamily, fontSize: 11, fontWeight: '700' },
   hero: { position: 'relative', overflow: 'hidden', paddingHorizontal: 24, paddingTop: 32, paddingBottom: 54 },
   heroFlat: { paddingBottom: 38 },
   lavenderHero: { backgroundColor: '#E4D2FA' },
@@ -769,7 +744,7 @@ const styles = StyleSheet.create({
   giantNumber: { fontFamily, fontSize: 72, fontWeight: '800', letterSpacing: -2 },
   giantUnit: { fontSize: 25, letterSpacing: -0.5 },
   dateMetric: { fontFamily, fontSize: 62, fontWeight: '800', letterSpacing: -2 },
-  heroStatement: { color: '#27243D', fontFamily, fontSize: 17, fontWeight: '800', marginTop: 8 },
+  heroStatement: { color: '#27243D', fontFamily, fontSize: 17, fontWeight: '800', marginTop: 4 },
   periodCopy: { fontFamily, fontSize: 14, fontWeight: '600', marginTop: 62 },
   purpleText: { color: '#5B2A91' },
   brownText: { color: '#873A27' },
@@ -789,8 +764,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: '#25233E', fontFamily, fontSize: 27, fontWeight: '800', letterSpacing: -0.7, lineHeight: 35 },
   barList: { gap: 20, marginTop: 34 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  barLabel: { width: 102, color: '#29263D', fontFamily, fontSize: 13, fontWeight: '700', lineHeight: 17 },
-  pendingMetric: { opacity: 0 },
+  barLabel: { width: 76, color: '#29263D', fontFamily, fontSize: 15, fontWeight: '700' },
   barTrack: { flex: 1, height: 10, borderRadius: 999, overflow: 'hidden', backgroundColor: '#EFE9F3' },
   barValue: { width: 42, color: '#29263D', fontFamily, fontSize: 15, fontWeight: '800', textAlign: 'right' },
   compareList: { gap: 18, marginTop: 42 },
@@ -816,7 +790,6 @@ const styles = StyleSheet.create({
   unknownLabel: { color: '#29263D', fontFamily, fontSize: 15, fontWeight: '800' },
   unknownCopy: { color: '#747386', fontFamily, fontSize: 12, fontWeight: '500', marginTop: 5 },
   unknownValue: { fontFamily, fontSize: 29, fontWeight: '800' },
-  unknownCardFollow: { marginTop: 12 },
   patternCard: { marginTop: 24, borderRadius: 22, backgroundColor: '#E7F5F4', padding: 18 },
   patternCardLavender: { marginTop: 14, backgroundColor: '#EEEDFA' },
   patternLabel: { color: '#747386', fontFamily, fontSize: 13, fontWeight: '500' },
@@ -861,7 +834,6 @@ const styles = StyleSheet.create({
   timeDivider: { width: 1, height: 48, marginHorizontal: 18, backgroundColor: '#B9DDD3' },
   estimateCopy: { color: '#526D67', fontFamily, fontSize: 11, fontWeight: '500', marginTop: 13 },
   dwellHeading: { minHeight: 82, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  dwellTitleWrap: { flex: 1 },
   dwellTitle: { flex: 1, fontSize: 22, lineHeight: 29 },
   footnote: { color: '#797785', fontFamily, fontSize: 11, fontWeight: '500', marginTop: 16 },
   emptyState: { flex: 1, minHeight: 540, alignItems: 'center', justifyContent: 'center', padding: 28 },

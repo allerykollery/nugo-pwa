@@ -200,6 +200,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [authAccount, setAuthAccount] = useState<TeamAccount | null>(null);
   const confirmedVoice = useRef<VoiceGender | null>(null);
   const voiceRequest = useRef(0);
+  const announcedIds = useRef(new Set<string>());
   const bannerQueue = useRef<AppBanner[]>([]);
   const deliveryEventsRef = useRef<DeliveryEvent[]>([]);
   const visitsRef = useRef<Visit[]>([]);
@@ -233,6 +234,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     pendingVoice.current = null;
     confirmedVoice.current = null;
     voiceRequest.current += 1;
+    announcedIds.current.clear();
     bannerQueue.current = [];
     deliveryEventsRef.current = [];
     visitsRef.current = [];
@@ -260,6 +262,8 @@ export function AppStateProvider({ children }: PropsWithChildren) {
 
   const showBanner = useCallback((next: AppBanner | null) => {
     if (!next) return;
+    if (announcedIds.current.has(next.id)) return;
+    announcedIds.current.add(next.id);
     setBanner((current) => {
       if (!current) return next;
       if (bannerQueue.current.some((item) => item.id === next.id) || current.id === next.id) return current;
