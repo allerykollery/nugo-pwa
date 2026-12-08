@@ -1,10 +1,11 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { LiveAssist } from '@/components/LiveAssist';
 import { Screen } from '@/components/ui';
 import { fontFamily, palette } from '@/constants/design';
-import { deriveLiveSession, mapLiveCommand } from '@/services/liveSession';
+import { deriveLiveSession, mapLiveCommand, mapLiveMessage } from '@/services/liveSession';
 import { useAppState } from '@/state/AppState';
 import type { Visit } from '@/types/domain';
 
@@ -28,15 +29,21 @@ function sampleVisit(overrides: Partial<Visit> = {}): Visit {
   };
 }
 
+const DEMO_MESSAGES = [
+  mapLiveMessage('1', { seq: 1, speaker: 'nugo', text: '누구세요?' })!,
+  mapLiveMessage('2', { seq: 2, speaker: 'visitor', text: '도시가스 안전점검 나왔습니다' })!,
+  mapLiveMessage('3', { seq: 3, speaker: 'nugo', text: '아, 잠시만 기다려 주세요.' })!,
+];
+
 function liveSession(status: string, commands: Parameters<typeof deriveLiveSession>[3] = []) {
-  return deriveLiveSession('s_demo_live', status, [], commands);
+  return deriveLiveSession('s_demo_live', status, DEMO_MESSAGES, commands);
 }
 
 export default function NotifyDemoScreen() {
   const {
+    armDemoSayFailure,
     demoSession,
     enableNotifyDemo,
-    resolveDemoCommand,
     sendDemoCommand,
     setIsHome,
     simulateLivePointer,
@@ -151,6 +158,13 @@ export default function NotifyDemoScreen() {
         }}
       />
       <Action
+        label="누고 응대"
+        onPress={() => {
+          simulateLiveSession(liveSession('ai_handling'));
+          setNote('자동 응대 상태는 누고가 응대 중이에요.');
+        }}
+      />
+      <Action
         label="전환 중"
         onPress={() => {
           simulateLiveSession(
@@ -163,7 +177,7 @@ export default function NotifyDemoScreen() {
         label="직접 응대"
         onPress={() => {
           simulateLiveSession(liveSession('user_handling', [mapLiveCommand('t', { type: 'takeover', status: 'done' })!]));
-          setNote('전송과 응대 종료를 사용할 수 있습니다.');
+          setNote('빠른 문구를 누르면 바로 보내고, 응대 종료는 패널 아래에 있습니다.');
         }}
       />
       <Action
@@ -193,6 +207,18 @@ export default function NotifyDemoScreen() {
         }}
       />
       <Action
+        label="송출 실패 켜기"
+        onPress={() => {
+          armDemoSayFailure();
+          simulateLiveSession(liveSession('user_handling', [mapLiveCommand('t', { type: 'takeover', status: 'done' })!]));
+          setNote('다음 문구 전송은 실패로 표시됩니다.');
+        }}
+      />
+      <Action
+        label="모니터에서 보기"
+        onPress={() => router.push('/monitor')}
+      />
+      <Action
         label="응대 종료 실패"
         onPress={() => {
           simulateLiveSession(
@@ -206,15 +232,7 @@ export default function NotifyDemoScreen() {
       />
       {demoSession ? (
         <LiveAssist
-          onSendCommand={async (command) => {
-            await sendDemoCommand(command);
-            if (command.type === 'end') {
-              window.setTimeout(() => resolveDemoCommand('end', 'done', 'ended'), 800);
-            }
-            if (command.type === 'takeover') {
-              window.setTimeout(() => resolveDemoCommand('takeover', 'done', 'user_handling'), 800);
-            }
-          }}
+          onSendCommand={sendDemoCommand}
           session={demoSession}
           visitId={demoSession.phase === 'ended' ? 'visit-ended' : null}
         />

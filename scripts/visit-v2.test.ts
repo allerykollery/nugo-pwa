@@ -1,6 +1,21 @@
 import { Timestamp } from 'firebase/firestore';
 
-import { END_BUTTON, ENDED_COPY, ENDING_COPY, SWITCHING_COPY } from '../src/lib/liveAssistCopy';
+import {
+  END_BUTTON,
+  ENDED_COPY,
+  ENDING_COPY,
+  HINT_CUSTOM,
+  HINT_EDIT,
+  HINT_PRESET,
+  NUGO_HANDLING,
+  SEND_BUTTON,
+  SEND_FAIL_COPY,
+  SENDING_COPY,
+  SENT_COPY,
+  SWITCHING_COPY,
+  liveSaySource,
+  shouldBlockPhraseResend,
+} from '../src/lib/liveAssistCopy';
 import { displayNugoReply } from '../src/lib/visitCopy';
 import { formatClock, formatDayLabel, formatVisitTime, visitTitles } from '../src/lib/visits';
 import { seoulToday, seoulYmd } from '../src/lib/seoulTime';
@@ -117,6 +132,20 @@ assert(SWITCHING_COPY === '직접 응대로 전환 중…', 'switching copy');
 assert(ENDING_COPY === '응대 종료 중…', 'ending copy');
 assert(ENDED_COPY === '응대가 종료됐어요', 'ended copy');
 assert(END_BUTTON === '응대 종료', 'end button');
+assert(NUGO_HANDLING === '누고가 응대 중이에요', 'nugo handling copy');
+assert(SENDING_COPY === '보내는 중…', 'sending copy');
+assert(SENT_COPY === '송출 완료', 'sent copy');
+assert(SEND_FAIL_COPY === '보내지 못했어요', 'send fail copy');
+assert(SEND_BUTTON === '이 문구 보내기', 'send button');
+assert(HINT_PRESET.includes('바로 읽어요'), 'preset hint');
+assert(HINT_EDIT.includes('이번 응대에만'), 'edit hint');
+assert(HINT_CUSTOM.includes('읽어줘요'), 'custom hint');
+assert(liveSaySource('잠시만요', '잠시만요') === 'preset', 'unedited preset path');
+assert(liveSaySource('잠시만요', '조금만 기다려 주세요') === 'custom', 'edited custom path');
+assert(liveSaySource(null, '직접 입력') === 'custom', 'typed custom path');
+assert(shouldBlockPhraseResend('sending') === true, 'block while sending');
+assert(shouldBlockPhraseResend('done') === true, 'block after success');
+assert(shouldBlockPhraseResend('failed') === false, 'retry after failure');
 assert(mapVisitType('parcel') === 'delivery', 'live type parcel');
 assert(mapVisitType('food_delivery') === 'delivery_food', 'live type food');
 assert(mapVisitType('general') === 'guest', 'live type general');

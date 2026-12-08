@@ -100,6 +100,7 @@ interface AppStateValue {
   simulateLiveSession: (session: LiveSession | null) => void;
   sendDemoCommand: (command: LiveCommandRequest) => Promise<void>;
   resolveDemoCommand: (type: LiveCommandType, status: LiveCommandStatus, sessionStatus?: string) => void;
+  armDemoSayFailure: () => void;
   demoSession: LiveSession | null;
   simulateVisitSaved: (visit: Visit) => void;
   simulateDeliveryCandidate: (event: DeliveryEvent) => void;
@@ -201,6 +202,10 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const visitWaiters = useRef<{ sessionId: string; resolve: (visit: Visit | null) => void }[]>([]);
   const fetchPointer = useRef(fetchLivePointer);
   const skipRemote = useRef(isNotifyDemoStored());
+  const demoFailSay = useRef(false);
+  const armDemoSayFailure = useCallback(() => {
+    demoFailSay.current = true;
+  }, []);
   const [notifyDemoActive, setNotifyDemoActive] = useState(isNotifyDemoStored);
   const teamAccess = isTeamAccount(authAccount);
 
@@ -681,21 +686,42 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         setDemoSession(session);
       },
       sendDemoCommand: async (command) => {
+        const failed = command.type === 'say' && demoFailSay.current;
+        if (command.type === 'say') demoFailSay.current = false;
+        const commandId = `demo-${Date.now()}`;
         setDemoSession((current) => {
           if (!current) return current;
           const nextCommand = {
-            id: `demo-${Date.now()}`,
+            id: commandId,
             type: command.type,
             status: 'pending' as const,
             text: command.type === 'say' ? command.text : null,
           };
-          const messages =
-            command.type === 'say'
-              ? [...current.messages, { id: nextCommand.id, seq: current.messages.length + 1, role: 'user' as const, text: command.text }]
-              : current.messages;
-          return deriveLiveSession(current.id, current.status, messages, [...current.commands, nextCommand]);
+          return deriveLiveSession(current.id, current.status, current.messages, [...current.commands, nextCommand]);
         });
+        if (typeof window === 'undefined') return;
+        window.setTimeout(() => {
+          setDemoSession((current) => {
+            if (!current) return current;
+            const commands = [...current.commands];
+            const index = [...commands].reverse().findIndex((item) => item.type === command.type);
+            if (index >= 0) {
+              commands[commands.length - 1 - index] = {
+                ...commands[commands.length - 1 - index],
+                status: failed ? 'failed' : 'done',
+              };
+            }
+            const messages =
+              command.type === 'say' && !failed
+                ? [...current.messages, { id: commandId, seq: current.messages.length + 1, role: 'user' as const, text: command.text }]
+                : current.messages;
+            const sessionStatus =
+              command.type === 'end' && !failed ? 'ended' : command.type === 'takeover' && !failed ? 'user_handling' : current.status;
+            return deriveLiveSession(current.id, sessionStatus, messages, commands);
+          });
+        }, command.type === 'say' ? 700 : 800);
       },
+      armDemoSayFailure,
       resolveDemoCommand: (type, status, sessionStatus) => {
         setDemoSession((current) => {
           if (!current) return current;
@@ -736,6 +762,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       demoSession,
       enableNotifyDemo,
       notifyDemoActive,
+      armDemoSayFailure,
       flashGalleryToast,
       galleryToastVisible,
       deliveryError,
