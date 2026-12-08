@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { KoreanTextInput } from '@/components/KoreanTextInput';
 import { LineIcon } from '@/components/LineIcon';
-import { Card, Screen } from '@/components/ui';
+import { Card, Screen, SlidingChoiceToggle } from '@/components/ui';
 import { fontFamily, palette } from '@/constants/design';
 import { useAppState } from '@/state/AppState';
 import type { FamilyMember } from '@/types/domain';
@@ -55,20 +55,26 @@ export default function SettingsScreen() {
   const [formKey, setFormKey] = useState(0);
   const [voiceLoginError, setVoiceLoginError] = useState<string | null>(null);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
   const relationship = selectedRelation === '직접 입력' ? customRelation.trim() : (selectedRelation ?? '');
   const canAdd = memberName.trim().length > 0 && relationship.length > 0;
 
+  const trimmedName = name.trim();
+  const canSaveName = trimmedName.length > 0 && trimmedName !== user.name && !savingName;
+
   const saveName = async () => {
-    const nextName = name.trim();
-    if (!nextName) return;
+    if (!canSaveName) return;
+    setSavingName(true);
     try {
-      await setName(nextName);
+      await setName(trimmedName);
       setDraftName(null);
       setSaveError(false);
       setSaved(true);
     } catch {
       setSaved(false);
       setSaveError(true);
+    } finally {
+      setSavingName(false);
     }
   };
 
@@ -101,9 +107,25 @@ export default function SettingsScreen() {
           />
           <Pressable
             accessibilityRole="button"
-            onPress={saveName}
-            style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}>
-            <Text style={styles.saveText}>저장</Text>
+            accessibilityState={{ disabled: !canSaveName, busy: savingName }}
+            disabled={!canSaveName}
+            onPress={() => void saveName()}
+            style={({ pressed }) => [
+              styles.saveButton,
+              canSaveName && styles.saveButtonEnabled,
+              savingName && styles.saveButtonSaving,
+              !canSaveName && !savingName && styles.saveButtonDisabled,
+              pressed && canSaveName && styles.saveButtonPressed,
+            ]}>
+            <Text
+              style={[
+                styles.saveText,
+                canSaveName && styles.saveTextEnabled,
+                savingName && styles.saveTextEnabled,
+                !canSaveName && !savingName && styles.saveTextDisabled,
+              ]}>
+              {savingName ? '저장 중' : '저장'}
+            </Text>
           </Pressable>
         </View>
         <Text style={styles.helper}>
@@ -127,27 +149,15 @@ export default function SettingsScreen() {
             <Text style={styles.previewText}>{authEmail ? '다른 계정으로 로그인' : 'Google로 로그인'}</Text>
           </Pressable>
         ) : null}
-        <View style={styles.voiceRow}>
-          {(
-            [
-              ['female', '여성'],
-              ['male', '남성'],
-            ] as const
-          ).map(([value, label]) => {
-            const selected = voiceReady && voiceGender === value;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                disabled={!voiceReady}
-                key={value}
-                onPress={() => setVoiceGender(value)}
-                style={[styles.voiceOption, selected && styles.voiceOptionOn, !voiceReady && styles.voiceOptionDisabled]}>
-                <Text style={[styles.voiceOptionText, selected && styles.voiceOptionTextOn]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <SlidingChoiceToggle
+          disabled={!voiceReady}
+          onChange={setVoiceGender}
+          options={[
+            { label: '여성', value: 'female' },
+            { label: '남성', value: 'male' },
+          ]}
+          value={voiceReady && voiceGender ? voiceGender : 'female'}
+        />
         {!voiceReady && !voiceError ? <Text style={styles.helper}>음성 설정을 불러오는 중이에요.</Text> : null}
         {voiceError ? (
           <View style={styles.voiceErrorRow}>
@@ -157,17 +167,6 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
         ) : null}
-      </Card>
-
-      <Card style={styles.card}>
-        <Text style={styles.label}>방문 알림</Text>
-        <Text style={styles.helper}>택배 감지 알림이 화면에 어떻게 나타나는지 미리 볼 수 있어요. Firebase에는 기록되지 않아요.</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={previewDeliveryBanner}
-          style={({ pressed }) => [styles.previewButton, pressed && styles.pressed]}>
-          <Text style={styles.previewText}>알림 미리보기</Text>
-        </Pressable>
       </Card>
 
       <Card style={styles.card}>
@@ -217,6 +216,17 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/report', params: { from: 'settings', instance: String(Date.now()) } })}
+        style={({ pressed }) => [styles.reportRow, pressed && styles.pressed]}>
+        <View style={styles.reportIcon}>
+          <LineIcon color={palette.key} name="report" size={22} />
+        </View>
+        <Text style={styles.reportRowText}>월간 리포트</Text>
+        <Text style={styles.reportArrow}>›</Text>
+      </Pressable>
+
       <Card style={styles.card}>
         <Text style={styles.label}>팀 계정</Text>
         <Text style={styles.helper}>{authEmail}</Text>
@@ -232,16 +242,16 @@ export default function SettingsScreen() {
         </Pressable>
       </Card>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push({ pathname: '/report', params: { from: 'settings', instance: String(Date.now()) } })}
-        style={({ pressed }) => [styles.reportRow, pressed && styles.pressed]}>
-        <View style={styles.reportIcon}>
-          <LineIcon color={palette.key} name="report" size={22} />
-        </View>
-        <Text style={styles.reportRowText}>월간 리포트</Text>
-        <Text style={styles.reportArrow}>›</Text>
-      </Pressable>
+      <Card style={styles.card}>
+        <Text style={styles.label}>방문 알림</Text>
+        <Text style={styles.helper}>택배 감지 알림이 화면에 어떻게 나타나는지 미리 볼 수 있어요. Firebase에는 기록되지 않아요.</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={previewDeliveryBanner}
+          style={({ pressed }) => [styles.previewButton, pressed && styles.pressed]}>
+          <Text style={styles.previewText}>알림 미리보기</Text>
+        </Pressable>
+      </Card>
     </Screen>
   );
 }
@@ -366,13 +376,19 @@ const styles = StyleSheet.create({
   flexInput: { flex: 1 },
   saveButton: {
     minWidth: 68,
+    minHeight: 48,
     borderRadius: 14,
-    backgroundColor: palette.keySoft,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
   },
-  saveText: { color: palette.key, fontFamily, fontSize: 14, fontWeight: '700' },
+  saveButtonEnabled: { backgroundColor: palette.key },
+  saveButtonSaving: { backgroundColor: '#4A5A84' },
+  saveButtonDisabled: { backgroundColor: '#E6E9F1' },
+  saveButtonPressed: { backgroundColor: '#1B2748', transform: [{ scale: 0.96 }] },
+  saveText: { fontFamily, fontSize: 14, fontWeight: '700' },
+  saveTextEnabled: { color: palette.surface },
+  saveTextDisabled: { color: '#A7AEC0' },
   previewButton: {
     minHeight: 48,
     borderRadius: 14,
@@ -381,12 +397,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   previewText: { color: palette.key, fontFamily, fontSize: 14, fontWeight: '700' },
-  voiceRow: { flexDirection: 'row', backgroundColor: palette.soft, borderRadius: 18, padding: 4, gap: 4 },
-  voiceOption: { flex: 1, minHeight: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  voiceOptionOn: { backgroundColor: palette.key },
-  voiceOptionDisabled: { opacity: 0.55 },
-  voiceOptionText: { color: '#687186', fontFamily, fontSize: 15, fontWeight: '600' },
-  voiceOptionTextOn: { color: palette.surface },
   voiceErrorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   helper: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18 },
   helperTight: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18, marginTop: 3 },

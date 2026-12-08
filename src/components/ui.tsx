@@ -1,5 +1,15 @@
-import type { PropsWithChildren } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useState, type PropsWithChildren } from 'react';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LineIcon, type IconName } from '@/components/LineIcon';
@@ -72,6 +82,81 @@ export function StatusBadge({ label, tone }: { label: string; tone: BadgeTone })
   );
 }
 
+export function SlidingChoiceToggle<Value extends string | boolean>({
+  disabled,
+  onChange,
+  options,
+  value,
+}: {
+  disabled?: boolean;
+  onChange: (value: Value) => void;
+  options: { icon?: IconName; label: string; value: Value }[];
+  value: Value;
+}) {
+  const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [slide] = useState(() => new Animated.Value(selectedIndex));
+  const innerWidth = Math.max(0, trackWidth - 8);
+  const itemWidth = options.length > 0 && innerWidth > 0 ? innerWidth / options.length : 0;
+
+  useEffect(() => {
+    const animation = Animated.spring(slide, {
+      toValue: selectedIndex,
+      damping: 16,
+      stiffness: 240,
+      mass: 0.7,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [selectedIndex, slide]);
+
+  const onLayout = (event: LayoutChangeEvent) => {
+    setTrackWidth(event.nativeEvent.layout.width);
+  };
+
+  return (
+    <View onLayout={onLayout} style={[styles.toggle, disabled && styles.toggleDisabled]}>
+      {itemWidth > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.toggleThumb,
+            {
+              width: itemWidth,
+              transform: [
+                {
+                  translateX: slide.interpolate({
+                    inputRange: options.map((_, index) => index),
+                    outputRange: options.map((_, index) => index * itemWidth),
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
+      ) : null}
+      {options.map((option) => {
+        const selected = value === option.value;
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected, disabled: !!disabled }}
+            disabled={disabled}
+            key={String(option.value)}
+            onPress={() => onChange(option.value)}
+            style={({ pressed }) => [styles.toggleItem, pressed && !disabled && styles.toggleItemPressed]}>
+            {option.icon ? (
+              <LineIcon color={selected ? palette.surface : palette.muted} name={option.icon} size={22} />
+            ) : null}
+            <Text style={[styles.toggleLabel, selected && styles.toggleLabelOn]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function PresenceToggle({
   isHome,
   onChange,
@@ -79,28 +164,15 @@ export function PresenceToggle({
   isHome: boolean;
   onChange: (value: boolean) => void;
 }) {
-  const options = [
-    { label: '집에 있음', value: true, icon: 'home' },
-    { label: '외출 중', value: false, icon: 'away' },
-  ] as const;
-
   return (
-    <View style={styles.toggle}>
-      {options.map((option) => {
-        const selected = isHome === option.value;
-        return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            key={option.label}
-            onPress={() => onChange(option.value)}
-            style={[styles.toggleItem, selected && styles.toggleItemOn]}>
-            <LineIcon color={selected ? palette.surface : palette.muted} name={option.icon} size={22} />
-            <Text style={[styles.toggleLabel, selected && styles.toggleLabelOn]}>{option.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <SlidingChoiceToggle
+      onChange={onChange}
+      options={[
+        { label: '집에 있음', value: true, icon: 'home' },
+        { label: '외출 중', value: false, icon: 'away' },
+      ]}
+      value={isHome}
+    />
   );
 }
 
@@ -167,9 +239,19 @@ const styles = StyleSheet.create({
   badgeTextWarning: { color: palette.warning },
   badgeTextSuccess: { color: palette.success },
   badgeTextDanger: { color: palette.danger },
-  toggle: { flexDirection: 'row', backgroundColor: palette.soft, borderRadius: 18, padding: 4, gap: 4 },
+  toggle: { position: 'relative', flexDirection: 'row', backgroundColor: palette.soft, borderRadius: 18, padding: 4 },
+  toggleDisabled: { opacity: 0.55 },
+  toggleThumb: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 15,
+    backgroundColor: palette.key,
+  },
   toggleItem: {
     flex: 1,
+    zIndex: 1,
     minHeight: 52,
     borderRadius: 15,
     alignItems: 'center',
@@ -177,10 +259,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 6,
   },
-  toggleItemOn: { backgroundColor: palette.key },
+  toggleItemPressed: { transform: [{ scale: 0.94 }] },
   lineIcon: { width: 30, alignItems: 'center', justifyContent: 'center' },
   toggleLabel: { color: palette.muted, fontFamily, fontSize: 15, fontWeight: '600' },
-  toggleLabelOn: { color: palette.surface },
+  toggleLabelOn: { color: palette.surface, fontWeight: '800' },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   historyCard: {
     minHeight: 92,

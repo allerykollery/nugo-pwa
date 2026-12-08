@@ -1,5 +1,6 @@
 import { router, usePathname } from 'expo-router';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DoorStream } from '@/components/DoorStream';
 import { Card, PresenceToggle, RecentVisit, Screen } from '@/components/ui';
@@ -18,6 +19,38 @@ export default function HomeScreen() {
       : visitsError
         ? visitsError
         : '오늘은 아직 현관 방문이 없어요.';
+  const [cardScale] = useState(() => new Animated.Value(1));
+  const openingReport = useRef(false);
+
+  useEffect(() => {
+    if (path === '/') openingReport.current = false;
+  }, [path]);
+
+  const shrinkCard = () => {
+    Animated.timing(cardScale, {
+      toValue: 0.96,
+      duration: 90,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const springCard = () => {
+    Animated.spring(cardScale, {
+      toValue: 1,
+      damping: 12,
+      stiffness: 280,
+      mass: 0.6,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const openReport = () => {
+    if (openingReport.current) return;
+    openingReport.current = true;
+    springCard();
+    router.push({ pathname: '/report', params: { from: 'home', instance: String(Date.now()) } });
+  };
 
   return (
     <Screen>
@@ -30,11 +63,14 @@ export default function HomeScreen() {
         />
       </View>
 
+      <Animated.View style={{ transform: [{ scale: cardScale }] }}>
       <Pressable
         accessibilityHint="11월 월간 리포트를 엽니다"
         accessibilityRole="button"
-        onPress={() => router.push({ pathname: '/report', params: { from: 'home', instance: String(Date.now()) } })}
-        style={({ pressed }) => [styles.reportCard, pressed && styles.reportCardPressed]}>
+        onPress={openReport}
+        onPressIn={shrinkCard}
+        onPressOut={springCard}
+        style={styles.reportCard}>
         <View style={styles.reportCopy}>
           <Text style={styles.reportEyebrow}>11월 월간 리포트</Text>
           <Text adjustsFontSizeToFit numberOfLines={1} style={styles.reportTitle}>우리 집 현관 이야기</Text>
@@ -47,6 +83,7 @@ export default function HomeScreen() {
           style={styles.reportDoor}
         />
       </Pressable>
+      </Animated.View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>현재 상태</Text>
@@ -106,7 +143,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  reportCardPressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   reportCopy: { flex: 1, zIndex: 1 },
   reportEyebrow: { color: '#D8F7C2', fontFamily, fontSize: 12, fontWeight: '700' },
   reportTitle: { color: '#FFFFFF', fontFamily, fontSize: 18, fontWeight: '800', marginTop: 6 },
