@@ -11,12 +11,14 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 
+import { mapVisitType } from '@/services/visits';
 import { getFirebaseDb } from '@/services/firebase';
+import type { VisitType } from '@/types/domain';
 
 export type LiveRole = 'visitor' | 'nugo' | 'user';
 export type LiveCommandType = 'takeover' | 'say' | 'end';
 export type LiveCommandStatus = 'pending' | 'done' | 'failed';
-export type LivePhase = 'ai' | 'switching' | 'direct' | 'ending';
+export type LivePhase = 'ai' | 'switching' | 'direct' | 'ending' | 'ended';
 
 export interface LiveMessage {
   id: string;
@@ -46,6 +48,7 @@ export interface LivePointer {
   status: string;
   interventionRequested: boolean;
   doorbellPressedAt: string | null;
+  visitType: VisitType | null;
 }
 
 const roles = new Set<LiveRole>(['visitor', 'nugo', 'user']);
@@ -89,18 +92,28 @@ export function deriveLiveSession(id: string, status: string, messages: LiveMess
   const latest = (type: LiveCommandType) => [...commands].reverse().find((item) => item.type === type);
   const takeover = latest('takeover');
   const end = latest('end');
-  if (status === 'ended' || status === 'closed' || end?.status === 'done') return null;
+  const sorted = [...messages].sort((left, right) => left.seq - right.seq || left.id.localeCompare(right.id));
+  if (status === 'ended' || status === 'closed' || end?.status === 'done') {
+    return {
+      id,
+      status: status || 'ended',
+      phase: 'ended',
+      inputEnabled: false,
+      messages: sorted,
+      commands,
+    };
+  }
   const inputEnabled = status === 'user_handling' && end?.status !== 'pending';
   let phase: LivePhase = 'ai';
   if (end?.status === 'pending') phase = 'ending';
-  else if (inputEnabled) phase = 'direct';
+  else if (status === 'user_handling') phase = 'direct';
   else if (takeover && takeover.status !== 'failed') phase = 'switching';
   return {
     id,
     status,
     phase,
     inputEnabled,
-    messages: [...messages].sort((left, right) => left.seq - right.seq || left.id.localeCompare(right.id)),
+    messages: sorted,
     commands,
   };
 }
@@ -183,6 +196,17 @@ export function subscribeLiveSession(
       const value = snapshot.data()?.sessionId;
       const sessionId = typeof value === 'string' ? value.trim() : '';
       if (!sessionId) {
+        if (activeId && sessionReady) {
+          const lastId = activeId;
+          const lastStatus = status;
+          const lastMessages = messages;
+          const lastCommands = commands;
+          stopChildren();
+          activeId = null;
+          sessionReady = false;
+          onData(deriveLiveSession(lastId, lastStatus === 'ended' || lastStatus === 'closed' ? lastStatus : 'ended', lastMessages, lastCommands));
+          return;
+        }
         stopChildren();
         activeId = null;
         onData(null);
@@ -231,6 +255,8 @@ function pointerFromDocs(
   sessionData: Record<string, unknown> | null,
 ): LivePointer {
   const status = typeof sessionData?.status === 'string' ? sessionData.status : '';
+  const typeValue = sessionData?.type ?? liveData.type ?? sessionData?.visitType ?? liveData.visitType;
+  const visitType = typeValue == null || typeValue === '' ? null : mapVisitType(typeValue);
   return {
     sessionId,
     status,
@@ -240,6 +266,7 @@ function pointerFromDocs(
       toIso(liveData.pressedAt) ??
       toIso(sessionData?.doorbellPressedAt) ??
       toIso(sessionData?.pressedAt),
+    visitType,
   };
 }
 

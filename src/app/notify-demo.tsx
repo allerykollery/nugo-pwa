@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { LiveAssist } from '@/components/LiveAssist';
 import { Screen } from '@/components/ui';
 import { fontFamily, palette } from '@/constants/design';
+import { deriveLiveSession, mapLiveCommand } from '@/services/liveSession';
 import { useAppState } from '@/state/AppState';
 import type { Visit } from '@/types/domain';
 
@@ -26,13 +28,22 @@ function sampleVisit(overrides: Partial<Visit> = {}): Visit {
   };
 }
 
+function liveSession(status: string, commands: Parameters<typeof deriveLiveSession>[3] = []) {
+  return deriveLiveSession('s_demo_live', status, [], commands);
+}
+
 export default function NotifyDemoScreen() {
   const {
+    demoSession,
     enableNotifyDemo,
+    resolveDemoCommand,
+    sendDemoCommand,
     setIsHome,
     simulateLivePointer,
+    simulateLiveSession,
     simulateVisitSaved,
     simulateReconnect,
+    rememberDoorbell,
   } = useAppState();
   const [note, setNote] = useState('Firebase를 쓰지 않는 알림 검증 화면입니다.');
 
@@ -54,6 +65,7 @@ export default function NotifyDemoScreen() {
             status: 'ai_handling',
             interventionRequested: false,
             doorbellPressedAt: new Date().toISOString(),
+            visitType: 'guest',
           });
           setNote('초인종 알림을 누르면 실시간 모니터링으로 이동합니다.');
         }}
@@ -66,6 +78,7 @@ export default function NotifyDemoScreen() {
             status: 'ai_handling',
             interventionRequested: false,
             doorbellPressedAt: new Date().toISOString(),
+            visitType: 'guest',
           });
           window.setTimeout(() => {
             simulateLivePointer({
@@ -73,6 +86,7 @@ export default function NotifyDemoScreen() {
               status: 'ended',
               interventionRequested: false,
               doorbellPressedAt: null,
+              visitType: null,
             });
             setNote('초인종 알림을 누르면 준비 중 문구 후 방문 기록이 열립니다.');
             window.setTimeout(() => {
@@ -99,6 +113,7 @@ export default function NotifyDemoScreen() {
             status: 'ai_handling',
             interventionRequested: false,
             doorbellPressedAt: new Date().toISOString(),
+            visitType: 'inspection',
           });
           window.setTimeout(() => {
             simulateLivePointer({
@@ -106,8 +121,9 @@ export default function NotifyDemoScreen() {
               status: 'awaiting_user',
               interventionRequested: true,
               doorbellPressedAt: new Date().toISOString(),
+              visitType: 'inspection',
             });
-            setNote('초인종을 누르지 않으면 직접 응대 알림이 한 번 더 뜹니다.');
+            setNote('초인종을 누르지 않으면 점검 방문 직접 응대 알림이 한 번 더 뜹니다.');
           }, 600);
         }}
       />
@@ -119,6 +135,7 @@ export default function NotifyDemoScreen() {
             status: 'ai_handling',
             interventionRequested: false,
             doorbellPressedAt: new Date().toISOString(),
+            visitType: 'guest',
           });
           window.setTimeout(() => {
             simulateReconnect();
@@ -127,11 +144,81 @@ export default function NotifyDemoScreen() {
               status: 'awaiting_user',
               interventionRequested: true,
               doorbellPressedAt: new Date().toISOString(),
+              visitType: 'guest',
             });
             setNote('같은 세션을 다시 구독해도 초인종·직접 응대 알림은 한 번씩만 남습니다.');
           }, 500);
         }}
       />
+      <Action
+        label="전환 중"
+        onPress={() => {
+          simulateLiveSession(
+            liveSession('awaiting_user', [mapLiveCommand('t', { type: 'takeover', status: 'pending' })!]),
+          );
+          setNote('응답 버튼은 user_handling 전까지 비활성화입니다.');
+        }}
+      />
+      <Action
+        label="직접 응대"
+        onPress={() => {
+          simulateLiveSession(liveSession('user_handling', [mapLiveCommand('t', { type: 'takeover', status: 'done' })!]));
+          setNote('전송과 응대 종료를 사용할 수 있습니다.');
+        }}
+      />
+      <Action
+        label="응대 종료 중"
+        onPress={() => {
+          simulateLiveSession(
+            liveSession('user_handling', [
+              mapLiveCommand('t', { type: 'takeover', status: 'done' })!,
+              mapLiveCommand('e', { type: 'end', status: 'pending' })!,
+            ]),
+          );
+          setNote('응대 종료 요청이 전송 중입니다.');
+        }}
+      />
+      <Action
+        label="응대 종료됨"
+        onPress={() => {
+          rememberDoorbell('s_demo_live');
+          simulateVisitSaved(sampleVisit({ id: 'visit-ended', sessionId: 's_demo_live', type: 'guest' }));
+          simulateLiveSession(
+            liveSession('ended', [
+              mapLiveCommand('t', { type: 'takeover', status: 'done' })!,
+              mapLiveCommand('e', { type: 'end', status: 'done' })!,
+            ]),
+          );
+          setNote('종료 후 방문 기록 링크가 보입니다.');
+        }}
+      />
+      <Action
+        label="응대 종료 실패"
+        onPress={() => {
+          simulateLiveSession(
+            liveSession('user_handling', [
+              mapLiveCommand('t', { type: 'takeover', status: 'done' })!,
+              mapLiveCommand('e', { type: 'end', status: 'failed' })!,
+            ]),
+          );
+          setNote('실패 후 다시 시도할 수 있습니다.');
+        }}
+      />
+      {demoSession ? (
+        <LiveAssist
+          onSendCommand={async (command) => {
+            await sendDemoCommand(command);
+            if (command.type === 'end') {
+              window.setTimeout(() => resolveDemoCommand('end', 'done', 'ended'), 800);
+            }
+            if (command.type === 'takeover') {
+              window.setTimeout(() => resolveDemoCommand('takeover', 'done', 'user_handling'), 800);
+            }
+          }}
+          session={demoSession}
+          visitId={demoSession.phase === 'ended' ? 'visit-ended' : null}
+        />
+      ) : null}
     </Screen>
   );
 }

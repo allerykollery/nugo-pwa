@@ -11,19 +11,22 @@ import { subscribeLiveSession, type LiveSession } from '@/services/liveSession';
 import { useAppState } from '@/state/AppState';
 
 export default function MonitorScreen() {
-  const { authReady, authEmail, isTeam, notifyDemoActive, signInForTeam } = useAppState();
+  const { authReady, authEmail, isTeam, notifyDemoActive, demoSession, sendDemoCommand, visits, signInForTeam } = useAppState();
   const [session, setSession] = useState<LiveSession | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authReady || !isTeam) return;
+    if (!authReady || !isTeam || notifyDemoActive) return;
     return subscribeLiveSession(setSession, (error) => {
       const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
       console.error('[live:read]', code, error);
       setLiveError('실시간 응대를 불러오지 못했어요.');
     });
-  }, [authReady, isTeam]);
+  }, [authReady, isTeam, notifyDemoActive]);
+
+  const liveSession = notifyDemoActive ? demoSession : session;
+  const visitId = liveSession ? visits.find((item) => item.sessionId === liveSession.id)?.id ?? null : null;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -45,7 +48,14 @@ export default function MonitorScreen() {
         </View>
       ) : null}
       {isTeam && liveError ? <Text style={styles.error}>{liveError}</Text> : null}
-      {isTeam && session ? <LiveAssist key={session.id} session={session} /> : null}
+      {liveSession ? (
+        <LiveAssist
+          key={liveSession.id}
+          onSendCommand={notifyDemoActive ? sendDemoCommand : undefined}
+          session={liveSession}
+          visitId={visitId}
+        />
+      ) : null}
       </ScrollView>
     </SafeAreaView>
   );

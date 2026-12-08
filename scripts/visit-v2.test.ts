@@ -1,11 +1,12 @@
 import { Timestamp } from 'firebase/firestore';
 
+import { END_BUTTON, ENDED_COPY, ENDING_COPY, SWITCHING_COPY } from '../src/lib/liveAssistCopy';
 import { displayNugoReply } from '../src/lib/visitCopy';
 import { formatClock, formatDayLabel, formatVisitTime, visitTitles } from '../src/lib/visits';
 import { seoulToday, seoulYmd } from '../src/lib/seoulTime';
 import { mapDeliveryEvent } from '../src/services/deliveryEvents';
 import { deriveLiveSession, liveCommandFields, mapLiveCommand, mapLiveMessage } from '../src/services/liveSession';
-import { mapVisitDocument } from '../src/services/visits';
+import { mapVisitDocument, mapVisitType } from '../src/services/visits';
 
 function assert(condition: unknown, message: string) {
   if (!condition) throw new Error(message);
@@ -108,9 +109,19 @@ assert(resumed?.messages.some((item) => item.role === 'user' && item.text === '�
 const endedSample = deriveLiveSession('s_20261202_233237_y5b5', 'ended', piMessages, [
   mapLiveCommand('27fbb595-6540-439a-908f-44748c582a26', { type: 'end', status: 'done' })!,
 ]);
-assert(endedSample === null, 'ended sample hides chat');
+assert(endedSample?.phase === 'ended', 'ended sample keeps session for end copy');
+assert(endedSample?.inputEnabled === false, 'ended input off');
 assert(JSON.stringify(liveCommandFields({ type: 'takeover' })) === JSON.stringify({ type: 'takeover', status: 'pending' }), 'takeover payload');
 assert(JSON.stringify(liveCommandFields({ type: 'end' })) === JSON.stringify({ type: 'end', status: 'pending' }), 'end payload');
+assert(SWITCHING_COPY === '직접 응대로 전환 중…', 'switching copy');
+assert(ENDING_COPY === '응대 종료 중…', 'ending copy');
+assert(ENDED_COPY === '응대가 종료됐어요', 'ended copy');
+assert(END_BUTTON === '응대 종료', 'end button');
+assert(mapVisitType('parcel') === 'delivery', 'live type parcel');
+assert(mapVisitType('food_delivery') === 'delivery_food', 'live type food');
+assert(mapVisitType('general') === 'guest', 'live type general');
+assert(mapVisitType('') === 'unknown', 'empty type');
+assert(mapVisitType(undefined) === 'unknown', 'missing type');
 assert(
   JSON.stringify(liveCommandFields({ type: 'say', text: '잠시만요', textSource: 'preset' })) ===
     JSON.stringify({ type: 'say', text: '잠시만요', textSource: 'preset', endAfter: false, status: 'pending' }),
@@ -171,7 +182,14 @@ const ended = deriveLiveSession('s', 'user_handling', messages, [
   mapLiveCommand('t', { type: 'takeover', status: 'done' })!,
   mapLiveCommand('e', { type: 'end', status: 'done' })!,
 ]);
-assert(ended === null, 'ended session clears chat');
+assert(ended?.phase === 'ended', 'ended session shows ended phase');
+assert(ended?.inputEnabled === false, 'ended session locks input');
+const switchingCopy = deriveLiveSession('s', 'awaiting_user', messages, [mapLiveCommand('t', { type: 'takeover', status: 'pending' })!]);
+assert(switchingCopy?.phase === 'switching', 'pending takeover is switching');
+assert(switchingCopy?.inputEnabled === false, 'response locked until user_handling');
+const waitingUser = deriveLiveSession('s', 'awaiting_user', messages, []);
+assert(waitingUser?.inputEnabled === false, 'awaiting_user is not user_handling');
+assert(JSON.stringify(liveCommandFields({ type: 'end' })).includes('"status":"pending"'), 'end command is pending');
 
 const inspectionAt = '2026-12-02T14:33:29.951Z';
 assert(formatClock(inspectionAt) === '23:33', `clock ${formatClock(inspectionAt)}`);

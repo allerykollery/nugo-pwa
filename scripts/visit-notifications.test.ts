@@ -8,7 +8,8 @@ import {
   createNotificationMemory,
   DELIVERY_CANDIDATE_TITLE,
   DIRECT_BODY,
-  DIRECT_TITLE,
+  DIRECT_TITLES,
+  directResponseTitle,
   DOORBELL_BODY,
   DOORBELL_TITLE,
   findVisitIdBySession,
@@ -94,8 +95,9 @@ const direct = considerDirectResponse({
   inProgress: true,
   nugoRequestedDirect: true,
 });
-assert(direct?.title === DIRECT_TITLE, 'direct title');
+assert(direct?.title === DIRECT_TITLES.unconfirmed, 'direct title without type is unconfirmed');
 assert(direct?.body === DIRECT_BODY, 'direct body');
+assert(!direct?.title.includes('🔔') && !direct?.body.includes('🔔'), 'direct no emoji');
 assert(
   considerDirectResponse({
     memory: directMem,
@@ -227,6 +229,122 @@ assert(liveSessionInProgress('ended') === false, 'ended not in progress');
 assert(nugoRequestedDirectResponse('awaiting_user', false) === true, 'awaiting_user is direct request');
 assert(nugoRequestedDirectResponse('ai_handling', true) === true, 'interventionRequested');
 assert(nugoRequestedDirectResponse('ai_handling', false) === false, 'ai only is not direct request');
+
+const typed = memory();
+considerDoorbell(typed, 's-type');
+assert(considerDirectResponse({
+  memory: typed,
+  sessionId: 's-type',
+  isHome: true,
+  inProgress: true,
+  nugoRequestedDirect: true,
+  visitType: 'delivery',
+})?.title === '택배 방문이 있어요', 'parcel live type');
+const food = memory();
+considerDoorbell(food, 's-food');
+assert(considerDirectResponse({
+  memory: food,
+  sessionId: 's-food',
+  isHome: true,
+  inProgress: true,
+  nugoRequestedDirect: true,
+  visitType: 'delivery_food',
+})?.title === '음식 배달이 왔어요', 'food live type');
+const guest = memory();
+considerDoorbell(guest, 's-guest');
+assert(considerDirectResponse({
+  memory: guest,
+  sessionId: 's-guest',
+  isHome: true,
+  inProgress: true,
+  nugoRequestedDirect: true,
+  visitType: 'guest',
+})?.title === '일반 방문자가 찾아왔어요', 'guest live type');
+const mail = memory();
+considerDoorbell(mail, 's-mail');
+assert(considerDirectResponse({
+  memory: mail,
+  sessionId: 's-mail',
+  isHome: true,
+  inProgress: true,
+  nugoRequestedDirect: true,
+  visitType: 'registered_mail',
+})?.title === '등기 방문이 있어요', 'mail live type');
+const insp = memory();
+considerDoorbell(insp, 's-insp');
+assert(considerDirectResponse({
+  memory: insp,
+  sessionId: 's-insp',
+  isHome: true,
+  inProgress: true,
+  nugoRequestedDirect: true,
+  visitType: 'inspection',
+})?.title === '점검 방문이 있어요', 'inspection live type');
+const repair = memory();
+considerDoorbell(repair, 's-repair');
+assert(considerDirectResponse({
+  memory: repair,
+  sessionId: 's-repair',
+  isHome: true,
+  inProgress: true,
+  nugoRequestedDirect: true,
+  visitType: 'repair',
+})?.title === '수리 및 설치 방문이 있어요', 'repair live type');
+assert(directResponseTitle(null) === '방문 목적을 확인해 주세요', 'empty type');
+assert(directResponseTitle('unconfirmed') === '방문 목적을 확인해 주세요', 'unconfirmed type');
+assert(DIRECT_BODY === '직접 응대가 필요해요. 눌러서 연결하세요.', 'direct body copy');
+
+const skipped = memory();
+considerDoorbell(skipped, 's-skip');
+assert(
+  considerDirectResponse({
+    memory: skipped,
+    sessionId: 's-skip',
+    isHome: true,
+    inProgress: true,
+    nugoRequestedDirect: false,
+    visitType: 'inspection',
+  }) === null,
+  'direct only when NUGO requested',
+);
+
+const directClickLive = resolveNotificationClick({
+  notification: considerDirectResponse({
+    memory: (() => {
+      const item = memory();
+      considerDoorbell(item, 's-click');
+      return item;
+    })(),
+    sessionId: 's-click',
+    isHome: true,
+    inProgress: true,
+    nugoRequestedDirect: true,
+    visitType: 'guest',
+  })!,
+  activeSessionId: 's-click',
+  activeStatus: 'awaiting_user',
+  matchingVisitId: null,
+});
+assert(directClickLive.action === 'live', 'direct click in progress goes live');
+
+const directClickEnded = resolveNotificationClick({
+  notification: considerDirectResponse({
+    memory: (() => {
+      const item = memory();
+      considerDoorbell(item, 's-click-end');
+      return item;
+    })(),
+    sessionId: 's-click-end',
+    isHome: true,
+    inProgress: true,
+    nugoRequestedDirect: true,
+    visitType: 'guest',
+  })!,
+  activeSessionId: null,
+  activeStatus: 'ended',
+  matchingVisitId: 'visit-direct',
+});
+assert(directClickEnded.action === 'visit', 'direct click after end opens record');
 
 const mappedParcel = mapVisitDocument('p1', { type: 'parcel', createdAt });
 assert(mappedParcel?.type === 'delivery', 'parcel maps like history cards');

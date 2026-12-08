@@ -41,6 +41,10 @@ function readType(value: unknown): { type: VisitType; needsConfirmation: boolean
   return { type: 'unconfirmed', needsConfirmation: true };
 }
 
+export function mapVisitType(value: unknown): VisitType {
+  return readType(value).type;
+}
+
 function readText(value: unknown) {
   return typeof value === 'string' ? value : '';
 }

@@ -11,9 +11,14 @@ import {
 
 import { isVisibleDeliveryEvent, subscribeDeliveryEvents } from '@/services/deliveryEvents';
 import {
+  deriveLiveSession,
   fetchLivePointer,
   subscribeLivePointer,
+  type LiveCommandRequest,
+  type LiveCommandStatus,
+  type LiveCommandType,
   type LivePointer,
+  type LiveSession,
 } from '@/services/liveSession';
 import {
   DEFAULT_RECIPIENT_NAME,
@@ -92,9 +97,14 @@ interface AppStateValue {
   enableNotifyDemo: () => void;
   notifyDemoActive: boolean;
   simulateLivePointer: (pointer: LivePointer) => void;
+  simulateLiveSession: (session: LiveSession | null) => void;
+  sendDemoCommand: (command: LiveCommandRequest) => Promise<void>;
+  resolveDemoCommand: (type: LiveCommandType, status: LiveCommandStatus, sessionStatus?: string) => void;
+  demoSession: LiveSession | null;
   simulateVisitSaved: (visit: Visit) => void;
   simulateDeliveryCandidate: (event: DeliveryEvent) => void;
   simulateReconnect: () => void;
+  rememberDoorbell: (sessionId: string) => void;
 }
 
 const DEMO_SESSION_KEY = 'nugo-demo-delivery-banner';
@@ -148,6 +158,7 @@ const emptyPointer: LivePointer = {
   status: '',
   interventionRequested: false,
   doorbellPressedAt: null,
+  visitType: null,
 };
 
 const AppStateContext = createContext<AppStateValue | null>(null);
@@ -171,6 +182,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [banner, setBanner] = useState<AppBanner | null>(null);
   const [preparingMessage, setPreparingMessage] = useState<string | null>(null);
   const [demoDelivery, setDemoDelivery] = useState<DeliveryEvent | null>(null);
+  const [demoSession, setDemoSession] = useState<LiveSession | null>(null);
   const [galleryToastVisible, setGalleryToastVisible] = useState(false);
   const pendingHome = useRef<boolean | null>(null);
   const galleryToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -227,6 +239,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     setBanner(null);
     setPreparingMessage(null);
     setDemoDelivery(null);
+    setDemoSession(null);
     setGalleryToastVisible(false);
   }, []);
 
@@ -264,6 +277,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
           isHome: userRef.current.isHome,
           inProgress: liveSessionInProgress(pointer.status),
           nugoRequestedDirect: nugoRequestedDirectResponse(pointer.status, pointer.interventionRequested),
+          visitType: pointer.visitType,
         }),
       );
     },
@@ -576,6 +590,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       banner,
       preparingMessage,
       demoDelivery,
+      demoSession,
       galleryToastVisible,
       flashGalleryToast,
       setIsHome: (isHome) => {
@@ -651,6 +666,44 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         setDeliveryReady(true);
         setSettingsReady(true);
         handleLivePointer(pointer);
+        if (pointer.sessionId) {
+          setDemoSession((current) =>
+            deriveLiveSession(pointer.sessionId!, pointer.status || 'ai_handling', current?.id === pointer.sessionId ? current.messages : [], current?.id === pointer.sessionId ? current.commands : []),
+          );
+        } else if (pointer.status === 'ended' || pointer.status === 'closed') {
+          setDemoSession((current) => (current ? deriveLiveSession(current.id, 'ended', current.messages, current.commands) : current));
+        }
+      },
+      simulateLiveSession: (session) => {
+        skipRemote.current = true;
+        if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(NOTIFY_DEMO_KEY, '1');
+        setNotifyDemoActive(true);
+        setDemoSession(session);
+      },
+      sendDemoCommand: async (command) => {
+        setDemoSession((current) => {
+          if (!current) return current;
+          const nextCommand = {
+            id: `demo-${Date.now()}`,
+            type: command.type,
+            status: 'pending' as const,
+            text: command.type === 'say' ? command.text : null,
+          };
+          const messages =
+            command.type === 'say'
+              ? [...current.messages, { id: nextCommand.id, seq: current.messages.length + 1, role: 'user' as const, text: command.text }]
+              : current.messages;
+          return deriveLiveSession(current.id, current.status, messages, [...current.commands, nextCommand]);
+        });
+      },
+      resolveDemoCommand: (type, status, sessionStatus) => {
+        setDemoSession((current) => {
+          if (!current) return current;
+          const commands = [...current.commands];
+          const index = [...commands].reverse().findIndex((item) => item.type === type);
+          if (index >= 0) commands[commands.length - 1 - index] = { ...commands[commands.length - 1 - index], status };
+          return deriveLiveSession(current.id, sessionStatus ?? current.status, current.messages, commands);
+        });
       },
       simulateVisitSaved: (visit) => {
         skipRemote.current = true;
@@ -669,6 +722,10 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         persistNotificationMemory(notifyMemory);
         handleLivePointer(livePointerRef.current);
       },
+      rememberDoorbell: (sessionId) => {
+        notifyMemory.doorbellShown.add(sessionId);
+        persistNotificationMemory(notifyMemory);
+      },
     }),
     [
       authAccount,
@@ -676,6 +733,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       banner,
       clearProtectedState,
       demoDelivery,
+      demoSession,
       enableNotifyDemo,
       notifyDemoActive,
       flashGalleryToast,
