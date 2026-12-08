@@ -30,7 +30,7 @@ export type BadgeTone = 'warning' | 'success' | 'danger';
 export function historyBadge(visit: Visit): { label: string; tone: BadgeTone } {
   if (visit.riskLevel !== 'normal') return { label: '확인 필요', tone: 'danger' };
   if (visit.status === 'declined') return { label: '재배달 안내', tone: 'success' };
-  if (visit.status === 'completed') return { label: 'AI 응대 완료', tone: 'success' };
+  if (visit.status === 'completed') return { label: '자동응대완료', tone: 'success' };
   return { label: '직접 대응 필요', tone: 'warning' };
 }
 

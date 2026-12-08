@@ -182,9 +182,6 @@ function MonthlyReportSession({
             ref={scrollRef}
             scrollEventThrottle={32}
             showsVerticalScrollIndicator={false}>
-          <View style={styles.samplePill}>
-            <Text style={styles.samplePillText}>예시 데이터</Text>
-          </View>
           {report ? (
             <View key={monthId}>
               <VisitSection data={report} reduced={reduced} />
@@ -438,16 +435,16 @@ function PatternSection({
       </View>
       <View style={styles.whiteSection}>
         <SectionMotion reduced={reduced} title="언제 많이 찾아왔을까?">
-          {() => (
+          {(active) => (
             <>
-              <View style={styles.patternCard}>
+              <Reveal active={active} delay={0} reduced={reduced} style={styles.patternCard}>
                 <Text style={styles.patternLabel}>방문이 가장 많은 요일</Text>
                 <Text style={[styles.patternValue, styles.tealText]}>{data.busiestWeekday}</Text>
-              </View>
-              <View style={[styles.patternCard, styles.patternCardLavender]}>
+              </Reveal>
+              <Reveal active={active} delay={160} reduced={reduced} style={[styles.patternCard, styles.patternCardLavender]}>
                 <Text style={styles.patternLabel}>방문이 가장 많은 시간대</Text>
                 <Text style={[styles.patternValue, styles.tealText]}>{data.busiestTime}</Text>
-              </View>
+              </Reveal>
             </>
           )}
         </SectionMotion>
@@ -746,16 +743,6 @@ const styles = StyleSheet.create({
   monthOptionTextSelected: { color: '#5B2A91', fontWeight: '800' },
   scrollViewport: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFDFC' },
   reportContent: { flexGrow: 1, backgroundColor: '#FFFDFC', paddingBottom: 28 },
-  samplePill: {
-    alignSelf: 'flex-start',
-    marginLeft: 24,
-    marginVertical: 12,
-    borderRadius: 999,
-    backgroundColor: '#F0EEF6',
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-  },
-  samplePillText: { color: '#716B7D', fontFamily, fontSize: 11, fontWeight: '700' },
   hero: { position: 'relative', overflow: 'hidden', paddingHorizontal: 24, paddingTop: 32, paddingBottom: 54 },
   heroFlat: { paddingBottom: 38 },
   lavenderHero: { backgroundColor: '#E4D2FA' },
