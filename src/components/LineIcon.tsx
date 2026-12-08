@@ -159,7 +159,10 @@ export function LineIcon({
       ) : null}
       {name === 'expand' ? (
         <>
-          <Path {...stroke} d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
+          <Path {...stroke} d="M9 4H4v5M4 4l6 6" />
+          <Path {...stroke} d="M15 4h5v5M20 4l-6 6" />
+          <Path {...stroke} d="M9 20H4v-5M4 20l6-6" />
+          <Path {...stroke} d="M15 20h5v-5M20 20l-6-6" />
         </>
       ) : null}
     </Svg>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { palette } from '@/constants/design';
+import { fontFamily, palette } from '@/constants/design';
+import { speakerName } from '@/lib/speakers';
 import type { LiveRole } from '@/services/liveSession';
 
 export function TypingBubble({ role }: { role: LiveRole }) {
@@ -15,19 +16,26 @@ export function TypingBubble({ role }: { role: LiveRole }) {
     <View
       accessibilityLabel="상대가 말하는 중"
       style={[styles.row, role === 'visitor' ? styles.left : styles.right]}>
-      <View style={[styles.bubble, role === 'visitor' ? styles.visitor : styles.ours]}>
-        {[0, 1, 2].map((index) => (
-          <View key={index} style={[styles.dot, tick === index ? styles.dotOn : styles.dotOff]} />
-        ))}
+      <View style={styles.stack}>
+        <Text style={[styles.name, role === 'visitor' ? styles.nameLeft : styles.nameRight]}>{speakerName(role)}</Text>
+        <View style={[styles.bubble, role === 'visitor' ? styles.visitor : styles.ours]}>
+          {[0, 1, 2].map((index) => (
+            <View key={index} style={[styles.dot, tick === index ? styles.dotOn : styles.dotOff]} />
+          ))}
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { width: '100%', flexDirection: 'row' },
+  row: { width: '100%', flexDirection: 'row', marginBottom: 8 },
   left: { justifyContent: 'flex-start' },
   right: { justifyContent: 'flex-end' },
+  stack: { maxWidth: '84%', gap: 4 },
+  name: { color: palette.muted, fontFamily, fontSize: 11, fontWeight: '600' },
+  nameLeft: { textAlign: 'left' },
+  nameRight: { textAlign: 'right' },
   bubble: {
     minHeight: 36,
     minWidth: 58,
@@ -38,7 +46,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
   },
-  visitor: { backgroundColor: '#F3F1EA' },
+  visitor: { backgroundColor: '#DDE3F0' },
   ours: { backgroundColor: palette.keySoft },
   dot: { width: 6, height: 6, borderRadius: 3 },
   dotOn: { backgroundColor: palette.ink, opacity: 0.78 },

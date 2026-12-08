@@ -18,13 +18,16 @@ export function DoorStream({
   large = false,
   testPattern = false,
   previewAspect = '16:9',
+  lockAspect,
+  hideStatus = false,
   showFullscreen = false,
-  onPreviewAspectChange,
 }: {
   allowAudio?: boolean;
   large?: boolean;
   testPattern?: boolean;
   previewAspect?: VideoAspect;
+  lockAspect?: VideoAspect;
+  hideStatus?: boolean;
   showFullscreen?: boolean;
   onPreviewAspectChange?: (aspect: VideoAspect) => void;
 }) {
@@ -37,7 +40,8 @@ export function DoorStream({
   const [fullscreen, setFullscreen] = useState(false);
   const [phonePortrait, setPhonePortrait] = useState(true);
   const [phoneRect, setPhoneRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
-  const sourceAspect = liveAspect ?? aspectRatioValue(previewAspect);
+  const frameAspect = lockAspect ? aspectRatioValue(lockAspect) : (liveAspect ?? aspectRatioValue(previewAspect));
+  const patternAspect = lockAspect ?? previewAspect;
 
   useEffect(() => {
     const node = videoRef.current;
@@ -45,8 +49,7 @@ export function DoorStream({
     const controller = new AbortController();
     node.muted = true;
     if (testPattern) {
-      const size = testPatternSize(previewAspect);
-      openTestPatternPlayback(node, controller.signal, size);
+      openTestPatternPlayback(node, controller.signal, testPatternSize(patternAspect));
       return () => controller.abort();
     }
     openDoorPlayback(node, controller.signal, { withAudio: allowAudio })
@@ -60,11 +63,11 @@ export function DoorStream({
         if (!controller.signal.aborted) setPhase('unavailable');
       });
     return () => controller.abort();
-  }, [allowAudio, previewAspect, testPattern]);
+  }, [allowAudio, patternAspect, testPattern]);
 
   useEffect(() => {
     const node = videoRef.current;
-    if (!node) return;
+    if (!node || lockAspect) return;
     const syncSize = () => {
       if (node.videoWidth > 0 && node.videoHeight > 0) {
         setLiveAspect(node.videoWidth / node.videoHeight);
@@ -73,7 +76,7 @@ export function DoorStream({
     node.addEventListener('loadedmetadata', syncSize);
     syncSize();
     return () => node.removeEventListener('loadedmetadata', syncSize);
-  }, [previewAspect, testPattern]);
+  }, [lockAspect, patternAspect, testPattern]);
 
   useEffect(() => {
     const measure = () => {
@@ -104,7 +107,7 @@ export function DoorStream({
       overlay.pause();
       overlay.srcObject = null;
     };
-  }, [fullscreen, previewAspect]);
+  }, [fullscreen, patternAspect]);
 
   const toggleSound = () => {
     const node = videoRef.current;
@@ -128,7 +131,7 @@ export function DoorStream({
     width: '100%',
     height: '100%',
     objectFit: 'contain' as const,
-    background: '#151B2D',
+    background: '#000000',
   };
 
   const host = typeof document !== 'undefined' ? document.getElementById('nugo-phone') : null;
@@ -152,18 +155,12 @@ export function DoorStream({
                   height: phoneRect.width,
                   transform: 'rotate(90deg)',
                   flexShrink: 0,
-                  background: '#151B2D',
+                  background: '#000',
                   overflow: 'hidden',
                 }
-              : { width: '100%', height: '100%', background: '#151B2D', flexShrink: 0 }
+              : { width: '100%', height: '100%', background: '#000', flexShrink: 0 }
           }>
-          <video
-            autoPlay
-            muted={!soundOn}
-            playsInline
-            ref={overlayRef}
-            style={{ ...videoStyle, objectFit: 'cover' }}
-          />
+          <video autoPlay muted={!soundOn} playsInline ref={overlayRef} style={videoStyle} />
         </div>
         <button
           aria-label="전체 화면 닫기"
@@ -183,18 +180,18 @@ export function DoorStream({
             cursor: 'pointer',
           }}
           type="button">
-            <LineIcon color="#FFFFFF" name="close" size={18} />
-          </button>
+          <LineIcon color="#FFFFFF" name="close" size={18} />
+        </button>
       </div>,
       host,
     ) : null;
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.frame, large && styles.frameLarge, { aspectRatio: sourceAspect }]}>
+      <View style={[styles.frame, large && styles.frameLarge, { aspectRatio: frameAspect }]}>
         <video
           autoPlay
-          key={`${testPattern ? previewAspect : 'live'}`}
+          key={`${testPattern ? patternAspect : 'live'}`}
           muted={!soundOn}
           playsInline
           ref={videoRef}
@@ -210,32 +207,21 @@ export function DoorStream({
           </Pressable>
         ) : null}
       </View>
-      <View style={styles.statusRow}>
-        <Text style={styles.status}>{testPattern ? '테스트 영상' : phaseLabel[phase]}</Text>
-        {testPattern && onPreviewAspectChange ? (
-          <View style={styles.aspectRow}>
-            {(['16:9', '4:3'] as const).map((aspect) => (
-              <Pressable
-                accessibilityRole="button"
-                key={aspect}
-                onPress={() => onPreviewAspectChange(aspect)}
-                style={[styles.aspectChip, previewAspect === aspect && styles.aspectChipOn]}>
-                <Text style={[styles.aspectText, previewAspect === aspect && styles.aspectTextOn]}>{aspect}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-        {allowAudio && !testPattern ? (
-          <Pressable
-            accessibilityLabel={soundOn ? '소리 끄기' : '소리 켜기'}
-            accessibilityRole="button"
-            disabled={phase !== 'playing' || !hasAudio}
-            onPress={toggleSound}
-            style={({ pressed }) => [styles.soundButton, (phase !== 'playing' || !hasAudio) && styles.soundButtonDisabled, pressed && styles.pressed]}>
-            <LineIcon color={soundOn ? palette.surface : palette.key} name={soundOn ? 'speaker' : 'speakerOff'} size={18} />
-          </Pressable>
-        ) : null}
-      </View>
+      {hideStatus ? null : (
+        <View style={styles.statusRow}>
+          <Text style={styles.status}>{phaseLabel[phase]}</Text>
+          {allowAudio && !testPattern ? (
+            <Pressable
+              accessibilityLabel={soundOn ? '소리 끄기' : '소리 켜기'}
+              accessibilityRole="button"
+              disabled={phase !== 'playing' || !hasAudio}
+              onPress={toggleSound}
+              style={({ pressed }) => [styles.soundButton, (phase !== 'playing' || !hasAudio) && styles.soundButtonDisabled, pressed && styles.pressed]}>
+              <LineIcon color={soundOn ? palette.surface : palette.key} name={soundOn ? 'speaker' : 'speakerOff'} size={18} />
+            </Pressable>
+          ) : null}
+        </View>
+      )}
       {overlay}
     </View>
   );
@@ -247,7 +233,7 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#151B2D',
+    backgroundColor: '#000000',
   },
   frameLarge: { borderRadius: 18 },
   statusRow: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -266,15 +252,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  aspectRow: { flexDirection: 'row', gap: 6 },
-  aspectChip: {
-    minHeight: 28,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: palette.soft,
-    justifyContent: 'center',
-  },
-  aspectChipOn: { backgroundColor: palette.key },
-  aspectText: { color: palette.muted, fontFamily, fontSize: 11, fontWeight: '700' },
-  aspectTextOn: { color: palette.surface },
 });

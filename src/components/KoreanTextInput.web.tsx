@@ -9,12 +9,14 @@ export function KoreanTextInput({
   placeholder,
   accessibilityLabel,
   style,
+  onFocusChange,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
+  onFocusChange?: (focused: boolean) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const focused = useRef(false);
@@ -39,6 +41,7 @@ export function KoreanTextInput({
         onBlur={() => {
           focused.current = false;
           composing.current = false;
+          onFocusChange?.(false);
           onChangeText(ref.current?.value ?? '');
         }}
         onChange={(event) => onChangeText(event.currentTarget.value)}
@@ -54,6 +57,7 @@ export function KoreanTextInput({
         }}
         onFocus={() => {
           focused.current = true;
+          onFocusChange?.(true);
         }}
         placeholder={placeholder}
         ref={ref}
@@ -67,6 +71,7 @@ export function KoreanTextInput({
           fontSize: 15,
           fontWeight: 500,
           padding: 0,
+          paddingRight: 28,
         }}
       />
     </View>
@@ -75,7 +80,7 @@ export function KoreanTextInput({
 
 const styles = StyleSheet.create({
   shell: {
-    minHeight: 48,
+    minHeight: 44,
     borderRadius: 14,
     backgroundColor: palette.soft,
     justifyContent: 'center',

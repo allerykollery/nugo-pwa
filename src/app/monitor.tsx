@@ -8,7 +8,6 @@ import { LineIcon } from '@/components/LineIcon';
 import { LiveAssist } from '@/components/LiveAssist';
 import { fontFamily, palette } from '@/constants/design';
 import { completeDemoCommand, isLocalPreviewHost, liveAssistDemoSession, pendingDemoSession } from '@/lib/liveAssistDemo';
-import type { VideoAspect } from '@/lib/videoAspect';
 import { sendLiveCommand, subscribeLiveSession, type LiveCommandRequest, type LiveSession } from '@/services/liveSession';
 import { useAppState } from '@/state/AppState';
 
@@ -27,7 +26,6 @@ export default function MonitorScreen() {
   const [session, setSession] = useState<LiveSession | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [previewAspect, setPreviewAspect] = useState<VideoAspect>('16:9');
   const [previewSession, setPreviewSession] = useState<LiveSession | null>(() =>
     localPreview ? liveAssistDemoSession('ai_handling') : null,
   );
@@ -84,9 +82,9 @@ export default function MonitorScreen() {
       <View style={styles.video}>
         <DoorStream
           allowAudio={!notifyDemoActive && !localPreview}
+          hideStatus
           large
-          onPreviewAspectChange={localPreview ? setPreviewAspect : undefined}
-          previewAspect={previewAspect}
+          lockAspect="16:9"
           showFullscreen
           testPattern={localPreview || notifyDemoActive}
         />

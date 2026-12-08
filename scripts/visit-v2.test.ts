@@ -10,7 +10,6 @@ import {
   NUGO_HANDLING,
   SEND_BUTTON,
   SEND_FAIL_COPY,
-  MORE_PHRASES,
   SENDING_COPY,
   SENT_COPY,
   SWITCHING_COPY,
@@ -20,7 +19,7 @@ import {
 } from '../src/lib/liveAssistCopy';
 import { LIVE_ASSIST_DEMO_SESSION_ID, liveAssistDemoSession } from '../src/lib/liveAssistDemo';
 import { aspectRatioValue, testPatternSize } from '../src/lib/videoAspect';
-import { FREQUENT_PHRASE_COUNT } from '../src/services/quickPhrases';
+import { SPEAKER_NUGO, SPEAKER_USER, SPEAKER_VISITOR, speakerName } from '../src/lib/speakers';
 import { displayNugoReply } from '../src/lib/visitCopy';
 import { formatClock, formatDayLabel, formatVisitTime, visitTitles } from '../src/lib/visits';
 import { seoulToday, seoulYmd } from '../src/lib/seoulTime';
@@ -153,7 +152,9 @@ assert(shouldBlockPhraseResend('done') === false, 'allow resend after success');
 assert(shouldBlockPhraseResend('failed') === false, 'retry after failure');
 assert(phraseStatusCopy('sending') === SENDING_COPY, 'sending copy under cards');
 assert(phraseStatusCopy('done') === null, 'no sent copy under cards');
-assert(MORE_PHRASES === '문구 더 보기', 'more phrases copy');
+assert(speakerName('visitor') === SPEAKER_VISITOR, 'visitor label');
+assert(speakerName('nugo') === SPEAKER_NUGO, 'nugo label');
+assert(speakerName('user') === SPEAKER_USER, 'user label');
 assert(mapSpeakingRole({ speaking: 'visitor' }) === 'visitor', 'speaking visitor');
 assert(mapSpeakingRole({ currentSpeaker: 'nugo' }) === 'nugo', 'speaking nugo');
 assert(mapSpeakingRole({ turn: true }) === null, 'ignore non-role turn');
@@ -236,7 +237,6 @@ assert(preview.phase === 'ai', 'preview starts as nugo handling');
 assert(preview.messages.some((item) => item.text.includes('도시가스')) === true, 'preview visitor line');
 assert(preview.messages.length >= 8, 'preview has a long thread');
 assert(preview.speakingRole === null, 'live speaking starts empty');
-assert(FREQUENT_PHRASE_COUNT === 4, 'frequent phrases first');
 assert(aspectRatioValue('16:9') === 16 / 9, '16:9 ratio');
 assert(aspectRatioValue('4:3') === 4 / 3, '4:3 ratio');
 assert(testPatternSize('16:9').width / testPatternSize('16:9').height === 16 / 9, '16:9 test source');
