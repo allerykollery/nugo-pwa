@@ -6,7 +6,10 @@ service cloud.firestore {
     function isTeam() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email == 'rladbstjrladbstj@naver.com';
+        && request.auth.token.email in [
+          'rladbstjrladbstj@naver.com',
+          'joowon010905@gmail.com'
+        ];
     }
 
     function settingsKeysOk() {
@@ -29,38 +32,25 @@ service cloud.firestore {
           request.resource.data.voiceGender in ['male', 'female']);
     }
 
-    function voiceGenderUnchanged() {
-      return resource != null
-        && !request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['voiceGender']);
-    }
-
-    // 사용자 상태 및 이름 설정
     match /settings/current {
-      allow read: if true;
-      allow create: if settingsKeysOk()
-        && settingsFieldsOk()
-        && (!('voiceGender' in request.resource.data) || isTeam());
-      allow update: if settingsKeysOk()
-        && settingsFieldsOk()
-        && (voiceGenderUnchanged() || isTeam());
+      allow read: if isTeam();
+      allow create, update: if isTeam()
+        && settingsKeysOk()
+        && settingsFieldsOk();
 
       allow delete: if false;
     }
 
-    // 기존 등기 방문 기록
     match /visits/{visitId} {
-      allow read: if true;
+      allow read: if isTeam();
       allow write: if false;
     }
 
-    // 배달 감지 기록
     match /delivery_events/{eventId} {
-      allow read: if true;
+      allow read: if isTeam();
       allow write: if false;
     }
 
-    // 방문 일정. 팀 Google 계정만 조회·추가·수정·삭제한다.
     match /visit_schedules/{scheduleId} {
       allow read, delete: if isTeam();
       allow create, update: if isTeam()
@@ -74,6 +64,7 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.type in [
+          'parcel',
           'repair',
           'inspection',
           'installation',
@@ -83,6 +74,61 @@ service cloud.firestore {
         && request.resource.data.endAt is timestamp
         && request.resource.data.endAt > request.resource.data.startAt
         && request.resource.data.updatedAt is timestamp;
+    }
+
+    match /live/current {
+      allow read: if isTeam();
+      allow write: if false;
+    }
+
+    match /sessions/{sessionId} {
+      allow read: if isTeam();
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isTeam();
+        allow write: if false;
+      }
+
+      match /commands/{commandId} {
+        function isLiveSession() {
+          return exists(/databases/$(database)/documents/live/current)
+            && get(/databases/$(database)/documents/live/current).data.sessionId == sessionId;
+        }
+
+        function sessionStatus() {
+          return get(/databases/$(database)/documents/sessions/$(sessionId)).data.status;
+        }
+
+        function pendingCommand() {
+          return request.resource.data.status == 'pending'
+            && request.resource.data.createdAt == request.time
+            && !request.resource.data.keys().hasAny(['processedAt', 'errorCode', 'error']);
+        }
+
+        allow read: if isTeam();
+        allow create: if isTeam()
+          && exists(/databases/$(database)/documents/sessions/$(sessionId))
+          && isLiveSession()
+          && sessionStatus() is string
+          && pendingCommand()
+          && (
+            (sessionStatus() in ['ai_handling', 'awaiting_user']
+              && request.resource.data.keys().hasOnly(['type', 'status', 'createdAt'])
+              && request.resource.data.type == 'takeover')
+            || (sessionStatus() == 'user_handling'
+              && request.resource.data.keys().hasOnly(['type', 'text', 'textSource', 'endAfter', 'status', 'createdAt'])
+              && request.resource.data.type == 'say'
+              && request.resource.data.text is string
+              && request.resource.data.text.size() > 0
+              && request.resource.data.textSource in ['preset', 'custom']
+              && request.resource.data.endAfter == false)
+            || (sessionStatus() == 'user_handling'
+              && request.resource.data.keys().hasOnly(['type', 'status', 'createdAt'])
+              && request.resource.data.type == 'end')
+          );
+        allow update, delete: if false;
+      }
     }
   }
 }

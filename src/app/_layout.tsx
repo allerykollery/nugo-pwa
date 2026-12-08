@@ -1,7 +1,8 @@
 import { Tabs } from 'expo-router';
-import { useEffect } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { AuthGate } from '@/components/AuthGate';
 import { DeliveryPopup } from '@/components/DeliveryPopup';
 import { EventBanner } from '@/components/EventBanner';
 import { GalleryToast } from '@/components/GalleryToast';
@@ -19,26 +20,57 @@ export default function RootLayout() {
 
   return (
     <AppStateProvider>
-      <View style={styles.root}>
-        <Tabs
-          screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: palette.background } }}
-          tabBar={(props) => <NugoTabBar {...props} />}>
-          <Tabs.Screen name="index" options={{ title: '홈' }} />
-          <Tabs.Screen name="visits" options={{ title: '방문 기록' }} />
-          <Tabs.Screen name="schedule" options={{ title: '방문 일정' }} />
-          <Tabs.Screen name="settings" options={{ title: '설정' }} />
-          <Tabs.Screen name="monitor" options={{ href: null }} />
-          <Tabs.Screen name="visit/[id]" options={{ href: null }} />
-        </Tabs>
-        <EventBanner />
-      </View>
-      <VisitPopup />
-      <DeliveryPopup />
-      <GalleryToast />
+      <PhoneStage>
+        <AuthGate>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              sceneStyle: { flex: 1, minHeight: 0, backgroundColor: palette.background },
+            }}
+            tabBar={(props) => <NugoTabBar {...props} />}>
+            <Tabs.Screen name="index" options={{ title: '홈' }} />
+            <Tabs.Screen name="visits" options={{ title: '방문 기록' }} />
+            <Tabs.Screen name="schedule" options={{ title: '방문 일정' }} />
+            <Tabs.Screen name="settings" options={{ title: '설정' }} />
+            <Tabs.Screen name="monitor" options={{ href: null }} />
+            <Tabs.Screen name="report" options={{ href: null }} />
+            <Tabs.Screen name="visit/[id]" options={{ href: null }} />
+            <Tabs.Screen name="notify-demo" options={{ href: null }} />
+          </Tabs>
+          <EventBanner />
+          <VisitPopup />
+          <DeliveryPopup />
+          <GalleryToast />
+        </AuthGate>
+      </PhoneStage>
     </AppStateProvider>
   );
 }
 
+function PhoneStage({ children }: { children: ReactNode }) {
+  const { width, height } = useWindowDimensions();
+  const desktop = Platform.OS === 'web' && width >= 768;
+  return (
+    <View style={styles.canvas}>
+      <View style={[styles.phone, desktop ? { width: 390, height: Math.min(844, height) } : null]}>{children}</View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  canvas: {
+    flex: 1,
+    minHeight: 0,
+    backgroundColor: palette.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  phone: {
+    width: '100%',
+    height: '100%',
+    maxHeight: '100%',
+    minHeight: 0,
+    overflow: 'hidden',
+    backgroundColor: palette.background,
+  },
 });

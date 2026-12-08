@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: '100%',
-    maxWidth: 460,
+    maxWidth: 390,
     backgroundColor: palette.surface,
     borderRadius: 28,
     overflow: 'hidden',

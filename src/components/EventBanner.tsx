@@ -1,14 +1,17 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 // @ts-expect-error Expo web bundles react-dom without a separate types package.
 import { createPortal } from 'react-dom';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { emojiFont, fontFamily, palette } from '@/constants/design';
+import { fontFamily, palette } from '@/constants/design';
+import { PREPARING_COPY } from '@/lib/visitNotifications';
 import { useAppState } from '@/state/AppState';
 
 export function EventBanner() {
-  const { banner, dismissBanner, openVisit, openDelivery } = useAppState();
+  const { banner, dismissBanner, openDelivery, resolveBannerClick, preparingMessage } = useAppState();
   const [mounted, setMounted] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setMounted(true));
@@ -16,24 +19,46 @@ export function EventBanner() {
   }, []);
 
   useEffect(() => {
-    if (!banner) return;
+    if (!banner || preparingMessage || busy) return;
     const hide = setTimeout(() => dismissBanner(banner.id), 5000);
     return () => clearTimeout(hide);
-  }, [banner, dismissBanner]);
+  }, [banner, busy, dismissBanner, preparingMessage]);
 
-  if (!mounted || !banner || typeof document === 'undefined') return null;
+  if (!mounted || typeof document === 'undefined') return null;
+  if (!banner && !preparingMessage) return null;
 
-  const card = (
+  const onPressCard = async () => {
+    if (!banner || busy) return;
+    setBusy(true);
+    try {
+      const result = await resolveBannerClick(banner);
+      if (result.action === 'live') router.push('/monitor');
+      else if (result.action === 'visit') {
+        router.push({ pathname: '/visit/[id]', params: { id: result.visitId } });
+      } else if (result.action === 'delivery') openDelivery(result.eventId);
+    } finally {
+      setBusy(false);
+      dismissBanner(banner.id);
+    }
+  };
+
+  const card = preparingMessage ? (
+    <View accessibilityLiveRegion="polite" style={styles.card}>
+      <View style={styles.top}>
+        <View style={styles.brand}>
+          <Image source={require('../../assets/images/nugo-logo.png')} style={styles.logo} />
+          <Text style={styles.appName}>누고</Text>
+        </View>
+        <Text style={styles.now}>지금</Text>
+      </View>
+      <Text style={styles.title}>{PREPARING_COPY}</Text>
+      <Text style={styles.body}>저장이 끝나면 방문 기록을 열어드릴게요.</Text>
+    </View>
+  ) : banner ? (
     <Pressable
+      accessibilityLabel={banner.title}
       accessibilityRole="button"
-      onPress={() => {
-        const isPreview = banner.id.startsWith('preview:') || banner.target.id === '__preview__';
-        if (!isPreview) {
-          if (banner.target.collection === 'delivery_events') openDelivery(banner.target.id);
-          else openVisit(banner.target.id);
-        }
-        dismissBanner(banner.id);
-      }}
+      onPress={() => void onPressCard()}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.top}>
         <View style={styles.brand}>
@@ -42,13 +67,12 @@ export function EventBanner() {
         </View>
         <Text style={styles.now}>지금</Text>
       </View>
-      <Text style={styles.title}>
-        <Text style={styles.emoji}>{banner.kind === 'delivery' ? '📦 ' : '📮 '}</Text>
-        {banner.title}
-      </Text>
+      <Text style={styles.title}>{banner.title}</Text>
       <Text style={styles.body}>{banner.body}</Text>
     </Pressable>
-  );
+  ) : null;
+
+  if (!card) return null;
 
   return createPortal(
     <div
@@ -92,7 +116,6 @@ const styles = StyleSheet.create({
   appName: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
   now: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500' },
   title: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '800', marginTop: 4 },
-  emoji: { fontFamily: emojiFont },
   body: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '500', lineHeight: 19 },
   pressed: { opacity: 0.86 },
 });

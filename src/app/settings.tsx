@@ -1,9 +1,11 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { KoreanTextInput } from '@/components/KoreanTextInput';
+import { LineIcon } from '@/components/LineIcon';
 import { Card, Screen } from '@/components/ui';
-import { emojiFont, fontFamily, palette } from '@/constants/design';
+import { fontFamily, palette } from '@/constants/design';
 import { useAppState } from '@/state/AppState';
 import type { FamilyMember } from '@/types/domain';
 
@@ -40,6 +42,7 @@ export default function SettingsScreen() {
     authEmail,
     isTeam,
     signInForTeam,
+    signOutForTeam,
     retrySettings,
   } = useAppState();
   const [draftName, setDraftName] = useState<string | null>(null);
@@ -51,6 +54,7 @@ export default function SettingsScreen() {
   const [memberName, setMemberName] = useState('');
   const [formKey, setFormKey] = useState(0);
   const [voiceLoginError, setVoiceLoginError] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const relationship = selectedRelation === '직접 입력' ? customRelation.trim() : (selectedRelation ?? '');
   const canAdd = memberName.trim().length > 0 && relationship.length > 0;
 
@@ -168,7 +172,7 @@ export default function SettingsScreen() {
 
       <Card style={styles.card}>
         <View style={styles.familyHeading}>
-          <Text style={styles.familyEmoji}>👨‍👩‍👧</Text>
+          <LineIcon color={palette.key} name="family" size={24} />
           <View style={styles.familyHeadingText}>
             <Text style={styles.label}>가족 구성원</Text>
             <Text style={styles.helperTight}>관계를 고르고 이름을 적으면 추가할 수 있어요.</Text>
@@ -212,6 +216,32 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
       </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.label}>팀 계정</Text>
+        <Text style={styles.helper}>{authEmail}</Text>
+        {logoutError ? <Text style={styles.saveError}>{logoutError}</Text> : null}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setLogoutError(null);
+            void signOutForTeam().catch(() => setLogoutError('로그아웃하지 못했어요.'));
+          }}
+          style={({ pressed }) => [styles.previewButton, pressed && styles.pressed]}>
+          <Text style={styles.previewText}>로그아웃</Text>
+        </Pressable>
+      </Card>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/report', params: { from: 'settings', instance: String(Date.now()) } })}
+        style={({ pressed }) => [styles.reportRow, pressed && styles.pressed]}>
+        <View style={styles.reportIcon}>
+          <LineIcon color={palette.key} name="report" size={22} />
+        </View>
+        <Text style={styles.reportRowText}>월간 리포트</Text>
+        <Text style={styles.reportArrow}>›</Text>
+      </Pressable>
     </Screen>
   );
 }
@@ -355,7 +385,7 @@ const styles = StyleSheet.create({
   voiceOption: { flex: 1, minHeight: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   voiceOptionOn: { backgroundColor: palette.key },
   voiceOptionDisabled: { opacity: 0.55 },
-  voiceOptionText: { color: palette.muted, fontFamily, fontSize: 15, fontWeight: '600' },
+  voiceOptionText: { color: '#687186', fontFamily, fontSize: 15, fontWeight: '600' },
   voiceOptionTextOn: { color: palette.surface },
   voiceErrorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   helper: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18 },
@@ -363,7 +393,6 @@ const styles = StyleSheet.create({
   saved: { color: palette.success, fontFamily, fontSize: 12, fontWeight: '600' },
   saveError: { color: palette.danger, fontFamily, fontSize: 12, fontWeight: '600' },
   familyHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  familyEmoji: { fontFamily: emojiFont, fontSize: 24, backgroundColor: 'transparent' },
   familyHeadingText: { flex: 1 },
   memberList: { gap: 8 },
   member: {
@@ -421,5 +450,19 @@ const styles = StyleSheet.create({
   optionActive: { backgroundColor: palette.keySoft },
   optionText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '500' },
   optionTextActive: { color: palette.key, fontWeight: '700' },
+  reportRow: {
+    minHeight: 62,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.line,
+  },
+  reportIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.keySoft },
+  reportRowText: { flex: 1, color: palette.ink, fontFamily, fontSize: 15, fontWeight: '700' },
+  reportArrow: { color: palette.muted, fontFamily, fontSize: 24, fontWeight: '500', marginTop: -2 },
   pressed: { opacity: 0.72 },
 });

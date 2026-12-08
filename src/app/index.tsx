@@ -22,16 +22,31 @@ export default function HomeScreen() {
   return (
     <Screen>
       <View style={styles.brand}>
-        <View style={styles.logoPlate}>
-          <Image
-            accessibilityLabel="NUGO 로고"
-            resizeMode="contain"
-            source={require('../../assets/images/nugo-logo.png')}
-            style={styles.logo}
-          />
-        </View>
-        <Text style={styles.wordmark}>NUGO</Text>
+        <Image
+          accessibilityLabel="NUGO 로고"
+          resizeMode="contain"
+          source={require('../../assets/images/nugo-symbol.png')}
+          style={styles.logo}
+        />
       </View>
+
+      <Pressable
+        accessibilityHint="11월 월간 리포트를 엽니다"
+        accessibilityRole="button"
+        onPress={() => router.push({ pathname: '/report', params: { from: 'home', instance: String(Date.now()) } })}
+        style={({ pressed }) => [styles.reportCard, pressed && styles.reportCardPressed]}>
+        <View style={styles.reportCopy}>
+          <Text style={styles.reportEyebrow}>11월 월간 리포트</Text>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={styles.reportTitle}>우리 집 현관 이야기</Text>
+          <Text style={styles.reportLink}>리포트 열기 ›</Text>
+        </View>
+        <Image
+          accessibilityElementsHidden
+          resizeMode="contain"
+          source={require('../../assets/images/report/door.png')}
+          style={styles.reportDoor}
+        />
+      </Pressable>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>현재 상태</Text>
@@ -47,7 +62,16 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>최근 방문</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>최근 방문</Text>
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={8}
+            onPress={() => router.push('/visits')}
+            style={({ pressed }) => [styles.viewAllLink, pressed && styles.pressed]}>
+            <Text style={styles.viewAllText}>전체 보기 ›</Text>
+          </Pressable>
+        </View>
         <Card style={styles.recentCard}>
           {latestVisit ? (
             <RecentVisit onPress={() => openVisit(latestVisit.id)} visit={latestVisit} />
@@ -55,12 +79,6 @@ export default function HomeScreen() {
             <Text style={styles.empty}>{recentMessage}</Text>
           )}
         </Card>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/visits')}
-          style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}>
-          <Text style={styles.historyButtonText}>방문 기록 보기</Text>
-        </Pressable>
       </View>
 
       <View style={styles.section}>
@@ -76,26 +94,31 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  brand: { alignItems: 'center', gap: 2, paddingTop: 8, paddingBottom: 2 },
-  logoPlate: {
-    width: 76,
-    height: 76,
-    borderRadius: 24,
-    backgroundColor: palette.surface,
+  brand: { alignItems: 'center', paddingTop: 2 },
+  logo: { width: 86, height: 86 },
+  reportCard: {
+    minHeight: 112,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: '#472071',
+    paddingHorizontal: 18,
+    paddingVertical: 15,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 10px 18px rgba(28, 35, 51, 0.05)',
   },
-  logo: { width: 62, height: 62 },
-  wordmark: {
-    color: palette.key,
-    fontFamily,
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-    marginTop: 8,
-  },
+  reportCardPressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
+  reportCopy: { flex: 1, zIndex: 1 },
+  reportEyebrow: { color: '#D8F7C2', fontFamily, fontSize: 12, fontWeight: '700' },
+  reportTitle: { color: '#FFFFFF', fontFamily, fontSize: 18, fontWeight: '800', marginTop: 6 },
+  reportLink: { color: '#E8DEF2', fontFamily, fontSize: 12, fontWeight: '600', marginTop: 11 },
+  reportDoor: { width: 94, height: 100, marginRight: -2, marginVertical: -8 },
   section: { gap: 10 },
+  sectionHeader: {
+    minHeight: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   sectionTitle: { color: palette.ink, fontFamily, fontSize: 18, fontWeight: '700', paddingHorizontal: 4 },
   statusCard: { gap: 14 },
   awayCopy: {
@@ -108,14 +131,8 @@ const styles = StyleSheet.create({
   },
   recentCard: { gap: 8 },
   empty: { color: palette.muted, fontFamily, fontSize: 14, fontWeight: '500', paddingVertical: 12 },
-  historyButton: {
-    minHeight: 50,
-    borderRadius: 16,
-    backgroundColor: palette.key,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  historyButtonText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
+  viewAllLink: { minHeight: 24, justifyContent: 'center', paddingHorizontal: 4 },
+  viewAllText: { color: palette.key, fontFamily, fontSize: 13, fontWeight: '600' },
   previewHold: { height: 180, borderRadius: 18, backgroundColor: '#151B2D' },
   pressed: { opacity: 0.7 },
 });

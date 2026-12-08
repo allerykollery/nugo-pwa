@@ -1,9 +1,9 @@
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 
 import { getFirebaseAuth } from '@/services/firebase';
-import { isTeamAccount, TEAM_EMAIL, type TeamAccount } from '@/services/teamAccount';
+import { isTeamAccount, TEAM_EMAIL, TEAM_EMAILS, type TeamAccount } from '@/services/teamAccount';
 
-export { isTeamAccount, TEAM_EMAIL, type TeamAccount };
+export { isTeamAccount, TEAM_EMAIL, TEAM_EMAILS, type TeamAccount };
 
 function firebaseAuth() {
   return getFirebaseAuth();
@@ -26,7 +26,9 @@ export async function signInTeam(): Promise<TeamAccount> {
   if (auth.currentUser && isTeamAccount(toAccount(auth.currentUser))) {
     return toAccount(auth.currentUser) as TeamAccount;
   }
-  const result = await signInWithPopup(auth, new GoogleAuthProvider());
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const result = await signInWithPopup(auth, provider);
   const account = toAccount(result.user);
   if (!account) throw Object.assign(new Error('계정 이메일을 확인하지 못했어요.'), { code: 'auth/missing-email' });
   return account;

@@ -12,12 +12,4 @@ export interface DeliveryEvent {
   uploadCompletedAt: string | null;
 }
 
-export type AppBannerKind = 'delivery' | 'registered_mail';
-
-export interface AppBanner {
-  id: string;
-  kind: AppBannerKind;
-  title: string;
-  body: string;
-  target: { collection: 'visits' | 'delivery_events'; id: string };
-}
+export type { VisitNotification as AppBanner, NotificationKind as AppBannerKind } from '@/lib/visitNotifications';

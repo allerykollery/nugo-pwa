@@ -1,7 +1,7 @@
 import { collection, onSnapshot, type Unsubscribe } from 'firebase/firestore';
-import { getDownloadURL, ref } from 'firebase/storage';
+import { getBlob, getStorage, ref, type StorageReference } from 'firebase/storage';
 
-import { getFirebaseDb, getFirebaseStorage } from '@/services/firebase';
+import { getFirebaseApp, getFirebaseDb, getFirebaseStorage } from '@/services/firebase';
 import type { DeliveryEvent, DeliveryEventStatus } from '@/types/delivery';
 
 function asString(value: unknown) {
@@ -33,8 +33,11 @@ function afterPhotoStorageRef(afterPhoto: string | null, storagePaths: unknown) 
 }
 
 function toIso(value: unknown) {
-  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) return null;
-  return new Date(value).toISOString();
+  if (typeof value !== 'string') return null;
+  const zoned = /(?:Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`;
+  const time = Date.parse(zoned);
+  if (Number.isNaN(time)) return null;
+  return new Date(time).toISOString();
 }
 
 export function isVisibleDeliveryEvent(event: DeliveryEvent) {
@@ -106,9 +109,38 @@ export function subscribeDeliveryEvents(
   );
 }
 
-export async function resolveStorageDownloadUrl(pathOrUrl: string) {
-  if (pathOrUrl.startsWith('https://') || pathOrUrl.startsWith('http://')) return pathOrUrl;
-  return getDownloadURL(ref(getFirebaseStorage(), pathOrUrl));
+function storageRefFromSource(pathOrUrl: string): StorageReference {
+  const source = pathOrUrl.trim();
+  if (!source) throw new Error('사진 경로가 비어 있어요.');
+
+  if (source.startsWith('gs://')) return ref(getFirebaseStorage(), source);
+
+  if (/^https?:\/\//i.test(source)) {
+    const url = new URL(source);
+    const firebaseMatch = url.pathname.match(/^\/v0\/b\/([^/]+)\/o\/(.+)$/);
+    if (url.hostname === 'firebasestorage.googleapis.com' && firebaseMatch) {
+      const [, bucket, encodedPath] = firebaseMatch;
+      return ref(getStorage(getFirebaseApp(), `gs://${bucket}`), decodeURIComponent(encodedPath));
+    }
+
+    if (url.hostname === 'storage.googleapis.com') {
+      const [, bucket, ...pathParts] = url.pathname.split('/');
+      if (bucket && pathParts.length > 0) {
+        return ref(
+          getStorage(getFirebaseApp(), `gs://${bucket}`),
+          decodeURIComponent(pathParts.join('/')),
+        );
+      }
+    }
+
+    throw new Error('인증된 Firebase Storage 사진 주소가 아니에요.');
+  }
+
+  return ref(getFirebaseStorage(), source.replace(/^\/+/, ''));
+}
+
+export async function loadStoragePhotoBlob(pathOrUrl: string) {
+  return getBlob(storageRefFromSource(pathOrUrl));
 }
 
 export function classifyStorageError(error: unknown): 'missing' | 'permission' | 'error' {
@@ -126,8 +158,4 @@ export function classifyStorageError(error: unknown): 'missing' | 'permission' |
   }
   if (haystack.includes('object-not-found') || haystack.includes('not-found')) return 'missing';
   return 'error';
-}
-
-export async function getGsDownloadUrl(gsUrl: string) {
-  return resolveStorageDownloadUrl(gsUrl);
 }

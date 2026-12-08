@@ -17,7 +17,7 @@ const items = [
 
 export function NugoTabBar({ state, navigation }: NugoTabBarProps) {
   const insets = useSafeAreaInsets();
-  if (state.routes[state.index]?.name === 'monitor') return null;
+  if (['monitor', 'report', 'notify-demo'].includes(state.routes[state.index]?.name)) return null;
 
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
