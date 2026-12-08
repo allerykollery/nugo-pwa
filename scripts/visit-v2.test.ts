@@ -16,6 +16,7 @@ import {
   liveSaySource,
   shouldBlockPhraseResend,
 } from '../src/lib/liveAssistCopy';
+import { LIVE_ASSIST_DEMO_SESSION_ID, liveAssistDemoSession } from '../src/lib/liveAssistDemo';
 import { displayNugoReply } from '../src/lib/visitCopy';
 import { formatClock, formatDayLabel, formatVisitTime, visitTitles } from '../src/lib/visits';
 import { seoulToday, seoulYmd } from '../src/lib/seoulTime';
@@ -218,6 +219,10 @@ assert(switchingCopy?.phase === 'switching', 'pending takeover is switching');
 assert(switchingCopy?.inputEnabled === false, 'response locked until user_handling');
 const waitingUser = deriveLiveSession('s', 'awaiting_user', messages, []);
 assert(waitingUser?.inputEnabled === false, 'awaiting_user is not user_handling');
+const preview = liveAssistDemoSession('ai_handling');
+assert(preview.id === LIVE_ASSIST_DEMO_SESSION_ID, 'preview session id');
+assert(preview.phase === 'ai', 'preview starts as nugo handling');
+assert(preview.messages.some((item) => item.text.includes('도시가스')) === true, 'preview visitor line');
 assert(JSON.stringify(liveCommandFields({ type: 'end' })).includes('"status":"pending"'), 'end command is pending');
 
 const inspectionAt = '2026-12-02T14:33:29.951Z';

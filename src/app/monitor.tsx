@@ -7,25 +7,32 @@ import { DoorStream } from '@/components/DoorStream';
 import { LineIcon } from '@/components/LineIcon';
 import { LiveAssist } from '@/components/LiveAssist';
 import { fontFamily, palette } from '@/constants/design';
+import { isLocalPreviewHost, liveAssistDemoSession } from '@/lib/liveAssistDemo';
 import { subscribeLiveSession, type LiveSession } from '@/services/liveSession';
 import { useAppState } from '@/state/AppState';
 
 export default function MonitorScreen() {
-  const { authReady, authEmail, isTeam, notifyDemoActive, demoSession, sendDemoCommand, visits, signInForTeam } = useAppState();
+  const { authReady, authEmail, isTeam, notifyDemoActive, demoSession, sendDemoCommand, simulateLiveSession, visits, signInForTeam } = useAppState();
   const [session, setSession] = useState<LiveSession | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const localPreview = isLocalPreviewHost();
 
   useEffect(() => {
-    if (!authReady || !isTeam || notifyDemoActive) return;
+    if (!localPreview || demoSession) return;
+    simulateLiveSession(liveAssistDemoSession('ai_handling'));
+  }, [demoSession, localPreview, simulateLiveSession]);
+
+  useEffect(() => {
+    if (!authReady || !isTeam || notifyDemoActive || localPreview) return;
     return subscribeLiveSession(setSession, (error) => {
       const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
       console.error('[live:read]', code, error);
       setLiveError('실시간 응대를 불러오지 못했어요.');
     });
-  }, [authReady, isTeam, notifyDemoActive]);
+  }, [authReady, isTeam, localPreview, notifyDemoActive]);
 
-  const liveSession = notifyDemoActive ? demoSession : session;
+  const liveSession = notifyDemoActive || localPreview ? demoSession : session;
   const visitId = liveSession ? visits.find((item) => item.sessionId === liveSession.id)?.id ?? null : null;
 
   return (
@@ -37,8 +44,8 @@ export default function MonitorScreen() {
         </Pressable>
         <Text style={styles.title}>실시간 모니터링</Text>
       </View>
-      <DoorStream allowAudio large />
-      {authReady && !isTeam && !notifyDemoActive ? (
+      <DoorStream allowAudio={!notifyDemoActive && !localPreview} large />
+      {authReady && !isTeam && !notifyDemoActive && !localPreview ? (
         <View style={styles.login}>
           <Text style={styles.note}>{authEmail ? '이 계정은 실시간 응대를 볼 수 없어요.' : '실시간 응대는 팀 계정으로 로그인한 뒤에 볼 수 있어요.'}</Text>
           {loginError ? <Text style={styles.error}>{loginError}</Text> : null}
@@ -51,7 +58,7 @@ export default function MonitorScreen() {
       {liveSession ? (
         <LiveAssist
           key={liveSession.id}
-          onSendCommand={notifyDemoActive ? sendDemoCommand : undefined}
+          onSendCommand={notifyDemoActive || localPreview ? sendDemoCommand : undefined}
           session={liveSession}
           visitId={visitId}
         />

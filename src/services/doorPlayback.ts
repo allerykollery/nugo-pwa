@@ -20,6 +20,55 @@ export async function openDoorPlayback(
   }
 }
 
+export function openTestPatternPlayback(video: HTMLVideoElement, signal: AbortSignal): DoorPlayback {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 360;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('test-pattern-context');
+  let frame = 0;
+  let raf = 0;
+  let stopped = false;
+  const draw = () => {
+    if (stopped) return;
+    frame += 1;
+    const shift = (frame * 3) % 640;
+    context.fillStyle = '#151B2D';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    for (let index = 0; index < 8; index += 1) {
+      context.fillStyle = index % 2 === 0 ? '#2C3A5F' : '#3D6B8A';
+      context.fillRect((index * 90 + shift) % 720 - 80, 0, 70, canvas.height);
+    }
+    const x = 80 + Math.sin(frame / 18) * 180;
+    const y = 90 + Math.cos(frame / 14) * 70;
+    context.beginPath();
+    context.fillStyle = '#D8F7C2';
+    context.arc(x, y, 34, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#FFFFFF';
+    context.font = '600 22px sans-serif';
+    context.fillText('NUGO 테스트 영상', 24, 40);
+    raf = requestAnimationFrame(draw);
+  };
+  draw();
+  const stream = canvas.captureStream(30);
+  video.srcObject = stream;
+  video.muted = true;
+  video.playsInline = true;
+  void video.play().catch(() => undefined);
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(raf);
+    signal.removeEventListener('abort', stop);
+    stream.getTracks().forEach((track) => track.stop());
+    video.pause();
+    video.srcObject = null;
+  };
+  signal.addEventListener('abort', stop, { once: true });
+  return { hasAudio: false, stop };
+}
+
 async function openWhep(
   video: HTMLVideoElement,
   signal: AbortSignal,

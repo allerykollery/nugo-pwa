@@ -3,7 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LineIcon } from '@/components/LineIcon';
 import { fontFamily, palette } from '@/constants/design';
-import { openDoorPlayback, type DoorPhase } from '@/services/doorPlayback';
+import { isLocalPreviewHost } from '@/lib/liveAssistDemo';
+import { openDoorPlayback, openTestPatternPlayback, type DoorPhase } from '@/services/doorPlayback';
+import { useAppState } from '@/state/AppState';
 
 const phaseLabel: Record<DoorPhase, string> = {
   connecting: '연결 중',
@@ -13,7 +15,9 @@ const phaseLabel: Record<DoorPhase, string> = {
 
 export function DoorStream({ allowAudio = false, large = false }: { allowAudio?: boolean; large?: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [phase, setPhase] = useState<DoorPhase>('connecting');
+  const { notifyDemoActive } = useAppState();
+  const preview = notifyDemoActive || isLocalPreviewHost();
+  const [phase, setPhase] = useState<DoorPhase>(preview ? 'playing' : 'connecting');
   const [hasAudio, setHasAudio] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
 
@@ -22,6 +26,10 @@ export function DoorStream({ allowAudio = false, large = false }: { allowAudio?:
     if (!node) return;
     const controller = new AbortController();
     node.muted = true;
+    if (preview) {
+      openTestPatternPlayback(node, controller.signal);
+      return () => controller.abort();
+    }
     openDoorPlayback(node, controller.signal, { withAudio: allowAudio })
       .then((playback) => {
         if (!controller.signal.aborted) {
@@ -33,7 +41,7 @@ export function DoorStream({ allowAudio = false, large = false }: { allowAudio?:
         if (!controller.signal.aborted) setPhase('unavailable');
       });
     return () => controller.abort();
-  }, [allowAudio]);
+  }, [allowAudio, preview]);
 
   const toggleSound = () => {
     const node = videoRef.current;
@@ -64,8 +72,8 @@ export function DoorStream({ allowAudio = false, large = false }: { allowAudio?:
         />
       </View>
       <View style={styles.statusRow}>
-        <Text style={styles.status}>{phaseLabel[phase]}</Text>
-        {allowAudio ? (
+        <Text style={styles.status}>{preview ? '테스트 영상' : phaseLabel[phase]}</Text>
+        {allowAudio && !preview ? (
           <Pressable
             accessibilityLabel={soundOn ? '소리 끄기' : '소리 켜기'}
             accessibilityRole="button"

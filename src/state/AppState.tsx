@@ -31,6 +31,7 @@ import {
 import { isTeamAccount, signInTeam, signOutTeam, subscribeTeamAuth, type TeamAccount } from '@/services/teamAuth';
 import { visitorDevice } from '@/services/visitorDevice';
 import { subscribeVisits } from '@/services/visits';
+import { isLocalPreviewHost, liveAssistDemoSession } from '@/lib/liveAssistDemo';
 import {
   considerDeliveryCandidate,
   considerDirectResponse,
@@ -116,6 +117,10 @@ function isNotifyDemoStored() {
   return sessionStorage.getItem(NOTIFY_DEMO_KEY) === '1';
 }
 
+function shouldStartLocalPreview() {
+  return isNotifyDemoStored() || isLocalPreviewHost();
+}
+
 let demoBannerTimer: ReturnType<typeof setTimeout> | null = null;
 const notifyMemory: NotificationMemory = createNotificationMemory();
 
@@ -170,9 +175,9 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [deliveryEvents, setDeliveryEvents] = useState<DeliveryEvent[]>([]);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [openedEntry, setOpenedEntry] = useState<OpenedEntry | null>(null);
-  const [settingsReady, setSettingsReady] = useState(false);
-  const [visitsReady, setVisitsReady] = useState(false);
-  const [deliveryReady, setDeliveryReady] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(shouldStartLocalPreview);
+  const [visitsReady, setVisitsReady] = useState(shouldStartLocalPreview);
+  const [deliveryReady, setDeliveryReady] = useState(shouldStartLocalPreview);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [settingsAttempt, setSettingsAttempt] = useState(0);
   const [voiceGender, setVoiceGenderState] = useState<VoiceGender | null>(null);
@@ -183,14 +188,16 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [banner, setBanner] = useState<AppBanner | null>(null);
   const [preparingMessage, setPreparingMessage] = useState<string | null>(null);
   const [demoDelivery, setDemoDelivery] = useState<DeliveryEvent | null>(null);
-  const [demoSession, setDemoSession] = useState<LiveSession | null>(null);
+  const [demoSession, setDemoSession] = useState<LiveSession | null>(() =>
+    isLocalPreviewHost() ? liveAssistDemoSession('ai_handling') : null,
+  );
   const [galleryToastVisible, setGalleryToastVisible] = useState(false);
   const pendingHome = useRef<boolean | null>(null);
   const galleryToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingName = useRef<string | null>(null);
   const pendingVoice = useRef<VoiceGender | null>(null);
   const authAccountRef = useRef<TeamAccount | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [authReady, setAuthReady] = useState(shouldStartLocalPreview);
   const [authAccount, setAuthAccount] = useState<TeamAccount | null>(null);
   const confirmedVoice = useRef<VoiceGender | null>(null);
   const voiceRequest = useRef(0);
@@ -201,12 +208,12 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const livePointerRef = useRef<LivePointer>(emptyPointer);
   const visitWaiters = useRef<{ sessionId: string; resolve: (visit: Visit | null) => void }[]>([]);
   const fetchPointer = useRef(fetchLivePointer);
-  const skipRemote = useRef(isNotifyDemoStored());
+  const skipRemote = useRef(shouldStartLocalPreview());
   const demoFailSay = useRef(false);
   const armDemoSayFailure = useCallback(() => {
     demoFailSay.current = true;
   }, []);
-  const [notifyDemoActive, setNotifyDemoActive] = useState(isNotifyDemoStored);
+  const [notifyDemoActive, setNotifyDemoActive] = useState(shouldStartLocalPreview);
   const teamAccess = isTeamAccount(authAccount);
 
   const clearProtectedState = useCallback(() => {
@@ -458,6 +465,12 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     setVisitsReady(true);
     setDeliveryReady(true);
     setSettingsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isLocalPreviewHost() || typeof sessionStorage === 'undefined') return;
+    skipRemote.current = true;
+    sessionStorage.setItem(NOTIFY_DEMO_KEY, '1');
   }, []);
 
   const waitForVisit = useCallback((sessionId: string, timeoutMs = 12_000) => {
