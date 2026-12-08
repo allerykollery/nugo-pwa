@@ -22,7 +22,8 @@ export type IconName =
   | 'family'
   | 'report'
   | 'speaker'
-  | 'speakerOff';
+  | 'speakerOff'
+  | 'expand';
 
 export function LineIcon({
   name,
@@ -154,6 +155,11 @@ export function LineIcon({
       {name === 'speakerOff' ? (
         <>
           <Path {...stroke} d="M4 10h4l5-4v12l-5-4H4zM16 10l5 5M21 10l-5 5" />
+        </>
+      ) : null}
+      {name === 'expand' ? (
+        <>
+          <Path {...stroke} d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
         </>
       ) : null}
     </Svg>

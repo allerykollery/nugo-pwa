@@ -1,9 +1,22 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { KoreanTextInput } from '@/components/KoreanTextInput';
-import { PhraseStrip } from '@/components/PhraseStrip';
+import { LineIcon } from '@/components/LineIcon';
+import { PhraseGrid } from '@/components/PhraseGrid';
+import { TypingBubble } from '@/components/TypingBubble';
 import { fontFamily, palette } from '@/constants/design';
 import {
   DIRECT_HANDLING,
@@ -16,7 +29,6 @@ import {
   HINT_PRESET,
   NUGO_HANDLING,
   SEND_BUTTON,
-  SEND_FAIL_COPY,
   SWITCHING_COPY,
   TAB_CUSTOM,
   TAB_EDIT,
@@ -28,298 +40,509 @@ import {
   shouldBlockPhraseResend,
   type PhraseSendStatus,
 } from '@/lib/liveAssistCopy';
-import { PREPARING_COPY } from '@/lib/visitNotifications';
-import { sendLiveCommand, type LiveCommandRequest, type LiveSession } from '@/services/liveSession';
-import { readQuickPhrases } from '@/services/quickPhrases';
+import { DEFAULT_QUICK_PHRASES, readQuickPhrases } from '@/services/quickPhrases';
+import type { LiveCommandRequest, LiveRole, LiveSession } from '@/services/liveSession';
 
-const phaseLabel = {
-  ai: NUGO_HANDLING,
-  switching: SWITCHING_COPY,
-  direct: DIRECT_HANDLING,
-  ending: ENDING_COPY,
-  ended: ENDED_COPY,
-} as const;
+type Tab = 'preset' | 'edit' | 'custom';
 
-type ResponseTab = 'preset' | 'edit' | 'custom';
-
-function speakerName(role: LiveSession['messages'][number]['role']) {
-  if (role === 'visitor') return '방문자';
-  if (role === 'user') return '내 응대';
-  return '누고';
-}
+const tabs: { id: Tab; label: string }[] = [
+  { id: 'preset', label: TAB_PRESET },
+  { id: 'edit', label: TAB_EDIT },
+  { id: 'custom', label: TAB_CUSTOM },
+];
 
 export function LiveAssist({
   session,
+  preview = false,
+  onSend,
   visitId,
-  onSendCommand,
+  onOpenVisit,
 }: {
   session: LiveSession;
+  preview?: boolean;
+  onSend: (command: LiveCommandRequest) => Promise<string | void>;
   visitId?: string | null;
-  onSendCommand?: (command: LiveCommandRequest) => Promise<void>;
+  onOpenVisit?: () => void;
 }) {
-  const [tab, setTab] = useState<ResponseTab>('preset');
-  const [phrases] = useState(readQuickPhrases);
-  const [editIndex, setEditIndex] = useState<number | null>(null);
+  const openVisit = onOpenVisit ?? (visitId ? () => router.push(`/visit/${visitId}`) : undefined);
+  const phrases = useMemo(() => {
+    const stored = readQuickPhrases();
+    return stored.length ? stored : [...DEFAULT_QUICK_PHRASES];
+  }, []);
+  const [tab, setTab] = useState<Tab>('preset');
+  const [expanded, setExpanded] = useState(false);
   const [editDraft, setEditDraft] = useState('');
+  const [editOriginal, setEditOriginal] = useState<string | null>(null);
   const [customDraft, setCustomDraft] = useState('');
-  const [sendError, setSendError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const [endingRequest, setEndingRequest] = useState(false);
-  const [localStatus, setLocalStatus] = useState<Record<string, PhraseSendStatus>>({});
-  const endCommand = [...session.commands].reverse().find((item) => item.type === 'end');
-  const ending = endingRequest || session.phase === 'ending' || endCommand?.status === 'pending';
-  const endFailed = Boolean(endCommand?.status === 'failed' && !endingRequest);
-  const canRespond = session.status === 'user_handling' && session.inputEnabled && !ending;
-  const phaseText = ending && session.phase !== 'ended' ? ENDING_COPY : phaseLabel[session.phase];
+  const [flights, setFlights] = useState<Partial<Record<Tab, { text: string; at: number }>>>({});
+  const [endError, setEndError] = useState(false);
+  const replayKey = preview && session.phase === 'ai' ? session.id : '';
+  const [replay, setReplay] = useState({ key: replayKey, tick: 0 });
+  if (replay.key !== replayKey) setReplay({ key: replayKey, tick: 0 });
+  const [fadeTop, setFadeTop] = useState(false);
+  const stickToBottom = useRef(true);
+  const chatRef = useRef<ScrollView>(null);
+  const chatWebRef = useRef<HTMLDivElement | null>(null);
+  const tabIndex = Math.max(0, tabs.findIndex((item) => item.id === tab));
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [tabSlide] = useState(() => new Animated.Value(tabIndex));
+  const tabInner = Math.max(0, trackWidth - 8);
+  const tabWidth = tabInner > 0 ? tabInner / tabs.length : 0;
 
-  const commandStatus = useMemo(() => {
-    const map: Record<string, PhraseSendStatus> = {};
-    for (const command of session.commands) {
-      if (command.type !== 'say' || !command.text) continue;
-      map[command.text] = command.status === 'done' ? 'done' : command.status === 'failed' ? 'failed' : 'sending';
-    }
-    return map;
-  }, [session.commands]);
+  useEffect(() => {
+    if (!replayKey) return;
+    const timer = setTimeout(() => {
+      setReplay((current) => (current.key === replayKey ? { key: replayKey, tick: 1 } : current));
+    }, 1400);
+    return () => clearTimeout(timer);
+  }, [replayKey]);
 
-  const statusFor = (phrase: string): PhraseSendStatus => commandStatus[phrase] ?? localStatus[phrase] ?? 'idle';
+  const previewSpeaking: LiveRole | null = replayKey ? (replay.tick === 0 ? 'visitor' : 'nugo') : null;
+  const typingRole = preview ? previewSpeaking : session.speakingRole;
+  const latest = session.messages[session.messages.length - 1];
+  const showTyping =
+    Boolean(typingRole) &&
+    session.phase !== 'ended' &&
+    session.phase !== 'ending' &&
+    (preview || latest?.role !== typingRole);
 
-  const send = async (command: LiveCommandRequest) => {
-    if (command.type === 'end' && (endingRequest || endCommand?.status === 'pending')) return;
-    if (command.type === 'say') {
-      const text = command.text.trim();
-      if (!text) return;
-      if (shouldBlockPhraseResend(statusFor(text))) return;
-      setLocalStatus((current) => ({ ...current, [text]: 'sending' }));
-    }
-    setSending(true);
-    if (command.type === 'end') {
-      setEndingRequest(true);
-      setSendError(null);
-    } else {
-      setSendError(null);
-    }
+  useEffect(() => {
+    const animation = Animated.spring(tabSlide, {
+      toValue: tabIndex,
+      damping: 16,
+      stiffness: 240,
+      mass: 0.7,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [tabIndex, tabSlide]);
+
+  const flightCommand = (tabId: Tab) => {
+    const flight = flights[tabId];
+    if (!flight) return undefined;
+    return session.commands.slice(flight.at).find((item) => item.type === 'say' && item.text === flight.text);
+  };
+  const tabSending = (tabId: Tab) => {
+    const flight = flights[tabId];
+    if (!flight) return false;
+    const command = flightCommand(tabId);
+    return !command || command.status === 'pending';
+  };
+  const presetSending = tabSending('preset') ? flights.preset?.text ?? null : null;
+  const editSending = tabSending('edit');
+  const customSending = tabSending('custom');
+  const editFailed = flightCommand('edit')?.status === 'failed';
+  const customFailed = flightCommand('custom')?.status === 'failed';
+
+  const sendText = async (tabId: Tab, text: string, original: string | null) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    if (shouldBlockPhraseResend(tabSending(tabId) ? 'sending' : 'idle')) return;
+    setFlights((current) => ({ ...current, [tabId]: { text: trimmed, at: session.commands.length } }));
     try {
-      if (onSendCommand) await onSendCommand(command);
-      else await sendLiveCommand(session.id, command);
-    } catch (error) {
-      const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
-      console.error('[live:command]', code, error);
-      if (command.type === 'say') {
-        setLocalStatus((current) => ({ ...current, [command.text.trim()]: 'failed' }));
-        setSendError(SEND_FAIL_COPY);
-      } else {
-        setSendError(command.type === 'end' ? END_ERROR : SEND_FAIL_COPY);
-      }
-    } finally {
-      setSending(false);
-      if (command.type === 'end') setEndingRequest(false);
+      await onSend({ type: 'say', text: trimmed, textSource: liveSaySource(original, trimmed) });
+    } catch {
+      setFlights((current) => {
+        const next = { ...current };
+        delete next[tabId];
+        return next;
+      });
     }
   };
 
-  const sendEdited = () => {
-    const text = editDraft.trim();
-    if (!text || editIndex === null) return;
-    const original = phrases[editIndex] ?? '';
-    void send({ type: 'say', text, textSource: liveSaySource(original, text) });
+  const onChatScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    setFadeTop(contentOffset.y > 8);
+    stickToBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 28;
   };
 
-  const sendCustom = () => {
-    const text = customDraft.trim();
-    if (!text) return;
-    void send({ type: 'say', text, textSource: 'custom' });
+  const pinChatToLatest = () => {
+    if (!stickToBottom.current) return;
+    if (Platform.OS === 'web' && chatWebRef.current) {
+      const node = chatWebRef.current;
+      node.scrollTop = node.scrollHeight;
+      requestAnimationFrame(() => {
+        node.scrollTop = node.scrollHeight;
+      });
+      return;
+    }
+    chatRef.current?.scrollToEnd({ animated: false });
   };
+
+  useEffect(() => {
+    pinChatToLatest();
+    const timer = setTimeout(pinChatToLatest, 80);
+    return () => clearTimeout(timer);
+  }, [session.messages.length, showTyping]);
+
+  const sendEnd = async () => {
+    setEndError(false);
+    try {
+      await onSend({ type: 'end' });
+    } catch {
+      setEndError(true);
+    }
+  };
+
+  const editStatus: PhraseSendStatus = editSending ? 'sending' : editFailed ? 'failed' : 'idle';
+  const customStatus: PhraseSendStatus = customSending ? 'sending' : customFailed ? 'failed' : 'idle';
 
   return (
     <View style={styles.wrap}>
-      <Text accessibilityLiveRegion="polite" style={styles.phase}>
-        {phaseText}
-      </Text>
-      <View style={styles.thread}>
-        {session.messages.map((message) => (
-          <View key={message.id} style={[styles.bubble, message.role !== 'visitor' ? styles.bubbleMine : styles.bubbleVisitor]}>
-            <Text style={styles.speaker}>{speakerName(message.role)}</Text>
-            <Text style={styles.bubbleText}>{message.text}</Text>
-          </View>
-        ))}
+      <View style={styles.phaseRow}>
+        <Text style={styles.phase}>
+          {session.phase === 'ended'
+            ? ENDED_COPY
+            : session.phase === 'ending'
+              ? ENDING_COPY
+              : session.phase === 'direct'
+                ? DIRECT_HANDLING
+                : session.phase === 'switching'
+                  ? SWITCHING_COPY
+                  : NUGO_HANDLING}
+        </Text>
+        {session.phase === 'ended' && openVisit ? (
+          <Pressable accessibilityRole="button" onPress={openVisit}>
+            <Text style={styles.visitLink}>{VISIT_LINK}</Text>
+          </Pressable>
+        ) : null}
       </View>
-      {session.phase === 'ended' ? (
-        <View style={styles.ended}>
-          {visitId ? (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push({ pathname: '/visit/[id]', params: { id: visitId } })}
-              style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-              <Text style={styles.primaryText}>{VISIT_LINK}</Text>
-            </Pressable>
-          ) : (
-            <Text style={styles.notice}>{PREPARING_COPY}</Text>
-          )}
-        </View>
-      ) : (
-        <>
-          {endFailed ? <Text style={[styles.notice, styles.error]}>{END_ERROR}</Text> : null}
-          {sendError && sendError !== END_ERROR ? <Text style={[styles.notice, styles.error]}>{sendError}</Text> : null}
-          {ending ? null : !canRespond ? (
-            <Pressable
-              accessibilityRole="button"
-              disabled={sending || session.phase === 'switching'}
-              onPress={() => void send({ type: 'takeover' })}
-              style={({ pressed }) => [styles.primary, pressed && styles.pressed, (sending || session.phase === 'switching') && styles.disabled]}>
-              <Text style={styles.primaryText}>{session.phase === 'switching' ? SWITCHING_COPY : TAKEOVER_BUTTON}</Text>
-            </Pressable>
-          ) : (
-            <View style={styles.panel}>
-              <View style={styles.tabs}>
-                {(
-                  [
-                    ['preset', TAB_PRESET],
-                    ['edit', TAB_EDIT],
-                    ['custom', TAB_CUSTOM],
-                  ] as const
-                ).map(([id, label]) => (
-                  <Pressable
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: tab === id }}
-                    key={id}
-                    onPress={() => setTab(id)}
-                    style={[styles.tab, tab === id && styles.tabOn]}>
-                    <Text numberOfLines={1} style={[styles.tabText, tab === id && styles.tabTextOn]}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                ))}
+
+      <View style={styles.chatShell}>
+        {Platform.OS === 'web' ? (
+          <>
+          <style>{'[data-nugo-chat]::-webkit-scrollbar{display:none}'}</style>
+          <div
+            data-nugo-chat="1"
+            onScroll={(event) => {
+              const node = event.currentTarget;
+              setFadeTop(node.scrollTop > 8);
+              stickToBottom.current = node.scrollTop + node.clientHeight >= node.scrollHeight - 28;
+            }}
+            ref={(node) => {
+              chatWebRef.current = node;
+              if (node) pinChatToLatest();
+            }}
+            style={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+            {session.messages.map((message) => (
+              <View
+                key={message.id}
+                style={[styles.bubbleRow, message.role === 'visitor' ? styles.left : styles.right]}>
+                <View
+                  style={[
+                    styles.bubble,
+                    message.role === 'visitor' && styles.visitorBubble,
+                    message.role === 'nugo' && styles.nugoBubble,
+                    message.role === 'user' && styles.userBubble,
+                  ]}>
+                  <Text style={[styles.bubbleText, message.role === 'visitor' && styles.visitorText]}>{message.text}</Text>
+                </View>
               </View>
-              <Text style={styles.hint}>{tab === 'preset' ? HINT_PRESET : tab === 'edit' ? HINT_EDIT : HINT_CUSTOM}</Text>
-              {tab === 'preset' ? (
-                <PhraseStrip
-                  phrases={phrases}
-                  statusFor={statusFor}
-                  onSelect={(index) => {
-                    const phrase = phrases[index]?.trim() ?? '';
-                    if (!phrase || shouldBlockPhraseResend(statusFor(phrase))) return;
-                    void send({ type: 'say', text: phrase, textSource: 'preset' });
-                  }}
-                />
-              ) : null}
-              {tab === 'edit' ? (
-                <View style={styles.tabBody}>
-                  <PhraseStrip
-                    phrases={phrases}
-                    selectedIndex={editIndex}
-                    statusFor={statusFor}
-                    onSelect={(index) => {
-                      setEditIndex(index);
-                      setEditDraft(phrases[index] ?? '');
-                    }}
-                  />
-                  <KoreanTextInput
-                    accessibilityLabel="이번 응대 문구"
-                    onChangeText={setEditDraft}
-                    placeholder="문구를 고친 뒤 보내세요"
-                    value={editDraft}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={sending || editDraft.trim().length === 0}
-                    onPress={sendEdited}
-                    style={({ pressed }) => [styles.primary, pressed && styles.pressed, (sending || editDraft.trim().length === 0) && styles.disabled]}>
-                    <Text style={styles.primaryText}>{SEND_BUTTON}</Text>
-                  </Pressable>
-                  {phraseStatusCopy(statusFor(editDraft.trim())) ? (
-                    <Text style={[styles.sendStatus, statusFor(editDraft.trim()) === 'failed' && styles.error, statusFor(editDraft.trim()) === 'done' && styles.sendDone]}>
-                      {phraseStatusCopy(statusFor(editDraft.trim()))}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-              {tab === 'custom' ? (
-                <View style={styles.tabBody}>
-                  <KoreanTextInput
-                    accessibilityLabel="직접 입력한 응대 문장"
-                    onChangeText={setCustomDraft}
-                    placeholder="전달할 말"
-                    value={customDraft}
-                  />
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={sending || customDraft.trim().length === 0}
-                    onPress={sendCustom}
-                    style={({ pressed }) => [styles.primary, pressed && styles.pressed, (sending || customDraft.trim().length === 0) && styles.disabled]}>
-                    <Text style={styles.primaryText}>{SEND_BUTTON}</Text>
-                  </Pressable>
-                  {phraseStatusCopy(statusFor(customDraft.trim())) ? (
-                    <Text style={[styles.sendStatus, statusFor(customDraft.trim()) === 'failed' && styles.error, statusFor(customDraft.trim()) === 'done' && styles.sendDone]}>
-                      {phraseStatusCopy(statusFor(customDraft.trim()))}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-              <View style={styles.endWrap}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={sending || ending}
-                  onPress={() => void send({ type: 'end' })}
-                  style={({ pressed }) => [styles.endButton, pressed && styles.pressed, (sending || ending) && styles.disabled]}>
-                  <Text style={styles.endText}>{ending ? ENDING_COPY : END_BUTTON}</Text>
-                </Pressable>
-                {endFailed ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={sending || ending}
-                    onPress={() => void send({ type: 'end' })}
-                    style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-                    <Text style={styles.primaryText}>다시 시도</Text>
-                  </Pressable>
-                ) : null}
+            ))}
+            {showTyping && typingRole ? <TypingBubble role={typingRole} /> : null}
+          </div>
+          </>
+        ) : (
+        <ScrollView
+          onContentSizeChange={pinChatToLatest}
+          onScroll={onChatScroll}
+          ref={chatRef}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          style={styles.chat}>
+          {session.messages.map((message) => (
+            <View
+              key={message.id}
+              style={[styles.bubbleRow, message.role === 'visitor' ? styles.left : styles.right]}>
+              <View
+                style={[
+                  styles.bubble,
+                  message.role === 'visitor' && styles.visitorBubble,
+                  message.role === 'nugo' && styles.nugoBubble,
+                  message.role === 'user' && styles.userBubble,
+                ]}>
+                <Text style={[styles.bubbleText, message.role === 'visitor' && styles.visitorText]}>{message.text}</Text>
               </View>
             </View>
-          )}
-        </>
-      )}
+          ))}
+          {showTyping && typingRole ? <TypingBubble role={typingRole} /> : null}
+        </ScrollView>
+        )}
+        {fadeTop ? (
+          <View pointerEvents="none" style={styles.fade}>
+            {Platform.OS === 'web' ? (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: `linear-gradient(to bottom, ${palette.background}, rgba(244, 246, 251, 0))`,
+                }}
+              />
+            ) : (
+              <View style={styles.fadeNative} />
+            )}
+          </View>
+        ) : null}
+      </View>
+
+      {session.phase === 'ai' || session.phase === 'switching' ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={session.phase === 'switching'}
+          onPress={() => void onSend({ type: 'takeover' })}
+          style={({ pressed }) => [styles.primary, session.phase === 'switching' && styles.disabled, pressed && styles.pressShrink]}>
+          <Text style={styles.primaryText}>{session.phase === 'switching' ? SWITCHING_COPY : TAKEOVER_BUTTON}</Text>
+        </Pressable>
+      ) : null}
+
+      {session.inputEnabled ? (
+        <View style={styles.panel}>
+          <View
+            onLayout={(event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width)}
+            style={styles.tabTrack}>
+            {tabWidth > 0 ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.tabThumb,
+                  {
+                    width: tabWidth,
+                    transform: [
+                      {
+                        translateX: tabSlide.interpolate({
+                          inputRange: tabs.map((_, index) => index),
+                          outputRange: tabs.map((_, index) => index * tabWidth),
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              />
+            ) : null}
+            {tabs.map((item) => (
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === item.id }}
+                key={item.id}
+                onPress={() => setTab(item.id)}
+                style={({ pressed }) => [styles.tab, pressed && styles.pressShrink]}>
+                <Text style={[styles.tabLabel, tab === item.id && styles.tabLabelOn]}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.panelScroll}>
+            {tab === 'preset' ? (
+              <View style={styles.block}>
+                <PhraseGrid
+                  expanded={expanded}
+                  onExpand={() => setExpanded(true)}
+                  onPress={(phrase) => void sendText('preset', phrase, phrase)}
+                  phrases={phrases}
+                  sendingText={presetSending}
+                />
+                <Text style={styles.hint}>{HINT_PRESET}</Text>
+              </View>
+            ) : null}
+
+            {tab === 'edit' ? (
+              <View style={styles.block}>
+                <PhraseGrid
+                  expanded={expanded}
+                  onExpand={() => setExpanded(true)}
+                  onPress={(phrase) => {
+                    setEditDraft(phrase);
+                    setEditOriginal(phrase);
+                  }}
+                  phrases={phrases}
+                  selectedText={editOriginal}
+                />
+                <ClearableInput
+                  accessibilityLabel="수정할 문구"
+                  onChangeText={setEditDraft}
+                  onClear={() => setEditDraft('')}
+                  placeholder="문구를 고친 뒤 보내기"
+                  value={editDraft}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={!editDraft.trim() || editSending}
+                  onPress={() => void sendText('edit', editDraft, editOriginal)}
+                  style={({ pressed }) => [styles.send, (!editDraft.trim() || editSending) && styles.disabled, pressed && styles.pressShrink]}>
+                  <Text style={styles.sendText}>{SEND_BUTTON}</Text>
+                </Pressable>
+                {phraseStatusCopy(editStatus) ? <Text style={styles.status}>{phraseStatusCopy(editStatus)}</Text> : null}
+                <Text style={styles.hint}>{HINT_EDIT}</Text>
+              </View>
+            ) : null}
+
+            {tab === 'custom' ? (
+              <View style={styles.block}>
+                <ClearableInput
+                  accessibilityLabel="직접 입력"
+                  onChangeText={setCustomDraft}
+                  onClear={() => setCustomDraft('')}
+                  placeholder="직접 입력"
+                  value={customDraft}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={!customDraft.trim() || customSending}
+                  onPress={() => void sendText('custom', customDraft, null)}
+                  style={({ pressed }) => [styles.send, (!customDraft.trim() || customSending) && styles.disabled, pressed && styles.pressShrink]}>
+                  <Text style={styles.sendText}>{SEND_BUTTON}</Text>
+                </Pressable>
+                {phraseStatusCopy(customStatus) ? <Text style={styles.status}>{phraseStatusCopy(customStatus)}</Text> : null}
+                <Text style={styles.hint}>{HINT_CUSTOM}</Text>
+              </View>
+            ) : null}
+          </ScrollView>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void sendEnd()}
+            style={({ pressed }) => [styles.end, pressed && styles.pressShrink]}>
+            <Text style={styles.endText}>{END_BUTTON}</Text>
+          </Pressable>
+          {endError ? <Text style={styles.endError}>{END_ERROR}</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function ClearableInput({
+  value,
+  onChangeText,
+  onClear,
+  placeholder,
+  accessibilityLabel,
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  onClear: () => void;
+  placeholder?: string;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <View style={styles.inputRow}>
+      <KoreanTextInput
+        accessibilityLabel={accessibilityLabel}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        style={styles.input}
+        value={value}
+      />
+      {value ? (
+        <Pressable
+          accessibilityLabel="입력 지우기"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onClear}
+          style={({ pressed }) => [styles.clear, pressed && styles.pressShrink]}>
+          <LineIcon color={palette.muted} name="close" size={14} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
-  phase: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '800' },
-  thread: { gap: 8 },
-  bubble: { maxWidth: '86%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
-  bubbleVisitor: { alignSelf: 'flex-start', backgroundColor: palette.soft },
-  bubbleMine: { alignSelf: 'flex-end', backgroundColor: palette.keySoft },
-  speaker: { color: palette.muted, fontFamily, fontSize: 11, fontWeight: '700' },
-  bubbleText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '500', lineHeight: 20 },
-  notice: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
-  error: { color: palette.danger },
-  ended: { gap: 10 },
-  panel: {
-    gap: 10,
-    backgroundColor: palette.surface,
-    borderRadius: 22,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: palette.line,
+  wrap: { flex: 1, minHeight: 0, overflow: 'hidden', gap: 10 },
+  phaseRow: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  phase: { color: palette.ink, fontFamily, fontSize: 15, fontWeight: '700' },
+  visitLink: { color: palette.key, fontFamily, fontSize: 13, fontWeight: '700' },
+  chatShell: { flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' },
+  chat: { flex: 1, minHeight: 0, overflow: 'hidden' },
+  fade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 28,
   },
-  sendStatus: { color: palette.key, fontFamily, fontSize: 12, fontWeight: '700' },
-  sendDone: { color: palette.success },
-  tabs: { flexDirection: 'row', backgroundColor: palette.soft, borderRadius: 14, padding: 4, gap: 4 },
-  tab: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  tabOn: { backgroundColor: palette.key },
-  tabText: { color: palette.muted, fontFamily, fontSize: 11, fontWeight: '700', textAlign: 'center' },
-  tabTextOn: { color: palette.surface },
-  hint: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18 },
-  tabBody: { gap: 10 },
-  endWrap: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: palette.line },
-  endButton: {
+  fadeNative: {
+    flex: 1,
+    backgroundColor: palette.background,
+    opacity: 0.86,
+  },
+  bubbleRow: { width: '100%', marginBottom: 8, flexDirection: 'row' },
+  left: { justifyContent: 'flex-start' },
+  right: { justifyContent: 'flex-end' },
+  bubble: { maxWidth: '84%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
+  visitorBubble: { backgroundColor: '#F3F1EA' },
+  nugoBubble: { backgroundColor: palette.keySoft },
+  userBubble: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  bubbleText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '500', lineHeight: 21 },
+  visitorText: { color: '#3A3F4A' },
+  primary: {
     minHeight: 48,
-    borderRadius: 14,
-    backgroundColor: palette.keySoft,
+    borderRadius: 16,
+    backgroundColor: palette.key,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  endText: { color: palette.key, fontFamily, fontSize: 14, fontWeight: '700' },
-  primary: { minHeight: 48, borderRadius: 14, backgroundColor: palette.key, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: palette.surface, fontFamily, fontSize: 14, fontWeight: '700' },
-  pressed: { opacity: 0.72 },
-  disabled: { opacity: 0.45 },
+  primaryText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
+  disabled: { opacity: 0.55 },
+  pressShrink: { transform: [{ scale: 0.97 }] },
+  panel: {
+    gap: 10,
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: palette.line,
+    flexShrink: 0,
+  },
+  tabTrack: {
+    position: 'relative',
+    flexDirection: 'row',
+    backgroundColor: palette.soft,
+    borderRadius: 16,
+    padding: 4,
+  },
+  tabThumb: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 12,
+    backgroundColor: palette.surface,
+  },
+  tab: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
+  tabLabel: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '600' },
+  tabLabelOn: { color: palette.ink, fontWeight: '800' },
+  panelScroll: { maxHeight: 150 },
+  block: { gap: 10, paddingBottom: 4 },
+  hint: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18 },
+  inputRow: { position: 'relative', justifyContent: 'center' },
+  input: { paddingRight: 36 },
+  clear: {
+    position: 'absolute',
+    right: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E4E7F0',
+  },
+  send: {
+    minHeight: 44,
+    borderRadius: 14,
+    backgroundColor: palette.key,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendText: { color: palette.surface, fontFamily, fontSize: 14, fontWeight: '700' },
+  status: { color: palette.key, fontFamily, fontSize: 12, fontWeight: '700' },
+  end: {
+    minHeight: 46,
+    borderRadius: 14,
+    backgroundColor: palette.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  endText: { color: '#9B2C3C', fontFamily, fontSize: 14, fontWeight: '700' },
+  endError: { color: palette.danger, fontFamily, fontSize: 12, fontWeight: '600' },
 });

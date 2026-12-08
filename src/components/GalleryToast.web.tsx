@@ -1,4 +1,3 @@
-// @ts-expect-error Expo web bundles react-dom without a separate types package.
 import { createPortal } from 'react-dom';
 
 import { fontFamily, palette } from '@/constants/design';

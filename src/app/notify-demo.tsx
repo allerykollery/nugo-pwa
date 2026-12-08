@@ -223,7 +223,8 @@ export default function NotifyDemoScreen() {
       />
       {demoSession ? (
         <LiveAssist
-          onSendCommand={sendDemoCommand}
+          onSend={sendDemoCommand}
+          preview
           session={demoSession}
           visitId={demoSession.phase === 'ended' ? 'visit-ended' : null}
         />

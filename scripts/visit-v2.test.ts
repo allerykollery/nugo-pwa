@@ -10,18 +10,22 @@ import {
   NUGO_HANDLING,
   SEND_BUTTON,
   SEND_FAIL_COPY,
+  MORE_PHRASES,
   SENDING_COPY,
   SENT_COPY,
   SWITCHING_COPY,
   liveSaySource,
+  phraseStatusCopy,
   shouldBlockPhraseResend,
 } from '../src/lib/liveAssistCopy';
 import { LIVE_ASSIST_DEMO_SESSION_ID, liveAssistDemoSession } from '../src/lib/liveAssistDemo';
+import { aspectRatioValue, testPatternSize } from '../src/lib/videoAspect';
+import { FREQUENT_PHRASE_COUNT } from '../src/services/quickPhrases';
 import { displayNugoReply } from '../src/lib/visitCopy';
 import { formatClock, formatDayLabel, formatVisitTime, visitTitles } from '../src/lib/visits';
 import { seoulToday, seoulYmd } from '../src/lib/seoulTime';
 import { mapDeliveryEvent } from '../src/services/deliveryEvents';
-import { deriveLiveSession, liveCommandFields, mapLiveCommand, mapLiveMessage } from '../src/services/liveSession';
+import { deriveLiveSession, liveCommandFields, mapLiveCommand, mapLiveMessage, mapSpeakingRole } from '../src/services/liveSession';
 import { mapVisitDocument, mapVisitType } from '../src/services/visits';
 
 function assert(condition: unknown, message: string) {
@@ -145,8 +149,15 @@ assert(liveSaySource('잠시만요', '잠시만요') === 'preset', 'unedited pre
 assert(liveSaySource('잠시만요', '조금만 기다려 주세요') === 'custom', 'edited custom path');
 assert(liveSaySource(null, '직접 입력') === 'custom', 'typed custom path');
 assert(shouldBlockPhraseResend('sending') === true, 'block while sending');
-assert(shouldBlockPhraseResend('done') === true, 'block after success');
+assert(shouldBlockPhraseResend('done') === false, 'allow resend after success');
 assert(shouldBlockPhraseResend('failed') === false, 'retry after failure');
+assert(phraseStatusCopy('sending') === SENDING_COPY, 'sending copy under cards');
+assert(phraseStatusCopy('done') === null, 'no sent copy under cards');
+assert(MORE_PHRASES === '문구 더 보기', 'more phrases copy');
+assert(mapSpeakingRole({ speaking: 'visitor' }) === 'visitor', 'speaking visitor');
+assert(mapSpeakingRole({ currentSpeaker: 'nugo' }) === 'nugo', 'speaking nugo');
+assert(mapSpeakingRole({ turn: true }) === null, 'ignore non-role turn');
+assert(mapSpeakingRole({}) === null, 'missing speaking');
 assert(mapVisitType('parcel') === 'delivery', 'live type parcel');
 assert(mapVisitType('food_delivery') === 'delivery_food', 'live type food');
 assert(mapVisitType('general') === 'guest', 'live type general');
@@ -223,6 +234,13 @@ const preview = liveAssistDemoSession('ai_handling');
 assert(preview.id === LIVE_ASSIST_DEMO_SESSION_ID, 'preview session id');
 assert(preview.phase === 'ai', 'preview starts as nugo handling');
 assert(preview.messages.some((item) => item.text.includes('도시가스')) === true, 'preview visitor line');
+assert(preview.messages.length >= 8, 'preview has a long thread');
+assert(preview.speakingRole === null, 'live speaking starts empty');
+assert(FREQUENT_PHRASE_COUNT === 4, 'frequent phrases first');
+assert(aspectRatioValue('16:9') === 16 / 9, '16:9 ratio');
+assert(aspectRatioValue('4:3') === 4 / 3, '4:3 ratio');
+assert(testPatternSize('16:9').width / testPatternSize('16:9').height === 16 / 9, '16:9 test source');
+assert(testPatternSize('4:3').width / testPatternSize('4:3').height === 4 / 3, '4:3 test source');
 assert(JSON.stringify(liveCommandFields({ type: 'end' })).includes('"status":"pending"'), 'end command is pending');
 
 const inspectionAt = '2026-12-02T14:33:29.951Z';

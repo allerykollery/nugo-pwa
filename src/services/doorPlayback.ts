@@ -20,10 +20,14 @@ export async function openDoorPlayback(
   }
 }
 
-export function openTestPatternPlayback(video: HTMLVideoElement, signal: AbortSignal): DoorPlayback {
+export function openTestPatternPlayback(
+  video: HTMLVideoElement,
+  signal: AbortSignal,
+  size: { width: number; height: number } = { width: 640, height: 360 },
+): DoorPlayback {
   const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 360;
+  canvas.width = size.width;
+  canvas.height = size.height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('test-pattern-context');
   let frame = 0;
@@ -32,15 +36,15 @@ export function openTestPatternPlayback(video: HTMLVideoElement, signal: AbortSi
   const draw = () => {
     if (stopped) return;
     frame += 1;
-    const shift = (frame * 3) % 640;
+    const shift = (frame * 3) % canvas.width;
     context.fillStyle = '#151B2D';
     context.fillRect(0, 0, canvas.width, canvas.height);
     for (let index = 0; index < 8; index += 1) {
       context.fillStyle = index % 2 === 0 ? '#2C3A5F' : '#3D6B8A';
-      context.fillRect((index * 90 + shift) % 720 - 80, 0, 70, canvas.height);
+      context.fillRect((index * 90 + shift) % (canvas.width + 80) - 80, 0, 70, canvas.height);
     }
-    const x = 80 + Math.sin(frame / 18) * 180;
-    const y = 90 + Math.cos(frame / 14) * 70;
+    const x = canvas.width * 0.18 + Math.sin(frame / 18) * (canvas.width * 0.28);
+    const y = canvas.height * 0.28 + Math.cos(frame / 14) * (canvas.height * 0.2);
     context.beginPath();
     context.fillStyle = '#D8F7C2';
     context.arc(x, y, 34, 0, Math.PI * 2);

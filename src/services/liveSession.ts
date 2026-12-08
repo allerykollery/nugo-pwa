@@ -41,6 +41,7 @@ export interface LiveSession {
   inputEnabled: boolean;
   messages: LiveMessage[];
   commands: LiveCommandView[];
+  speakingRole: LiveRole | null;
 }
 
 export interface LivePointer {
@@ -88,7 +89,20 @@ export function mapLiveCommand(id: string, data: Record<string, unknown>): LiveC
   };
 }
 
-export function deriveLiveSession(id: string, status: string, messages: LiveMessage[], commands: LiveCommandView[]): LiveSession | null {
+export function mapSpeakingRole(data: Record<string, unknown> | null | undefined): LiveRole | null {
+  if (!data) return null;
+  const value = data.speaking ?? data.currentSpeaker ?? data.turnSpeaker ?? data.turn;
+  if (value === 'visitor' || value === 'nugo' || value === 'user') return value;
+  return null;
+}
+
+export function deriveLiveSession(
+  id: string,
+  status: string,
+  messages: LiveMessage[],
+  commands: LiveCommandView[],
+  speakingRole: LiveRole | null = null,
+): LiveSession | null {
   const latest = (type: LiveCommandType) => [...commands].reverse().find((item) => item.type === type);
   const takeover = latest('takeover');
   const end = latest('end');
@@ -101,6 +115,7 @@ export function deriveLiveSession(id: string, status: string, messages: LiveMess
       inputEnabled: false,
       messages: sorted,
       commands,
+      speakingRole: null,
     };
   }
   const inputEnabled = status === 'user_handling' && end?.status !== 'pending';
@@ -115,6 +130,7 @@ export function deriveLiveSession(id: string, status: string, messages: LiveMess
     inputEnabled,
     messages: sorted,
     commands,
+    speakingRole,
   };
 }
 
@@ -126,6 +142,7 @@ export function subscribeLiveSession(
   let status = '';
   let messages: LiveMessage[] = [];
   let commands: LiveCommandView[] = [];
+  let speakingRole: LiveRole | null = null;
   let sessionReady = false;
   let sessionUnsub: Unsubscribe = () => undefined;
   let messagesUnsub: Unsubscribe = () => undefined;
@@ -136,7 +153,7 @@ export function subscribeLiveSession(
       onData(null);
       return;
     }
-    onData(deriveLiveSession(activeId, status, messages, commands));
+    onData(deriveLiveSession(activeId, status, messages, commands, speakingRole));
   };
 
   const stopChildren = () => {
@@ -154,13 +171,16 @@ export function subscribeLiveSession(
     status = '';
     messages = [];
     commands = [];
+    speakingRole = null;
     sessionReady = false;
     const db = getFirebaseDb();
     sessionUnsub = onSnapshot(
       doc(db, 'sessions', sessionId),
       (snapshot) => {
-        const value = snapshot.data()?.status;
+        const data = (snapshot.data() as Record<string, unknown> | undefined) ?? {};
+        const value = data.status;
         status = typeof value === 'string' ? value : '';
+        speakingRole = mapSpeakingRole(data);
         sessionReady = true;
         emit();
       },
@@ -204,7 +224,7 @@ export function subscribeLiveSession(
           stopChildren();
           activeId = null;
           sessionReady = false;
-          onData(deriveLiveSession(lastId, lastStatus === 'ended' || lastStatus === 'closed' ? lastStatus : 'ended', lastMessages, lastCommands));
+          onData(deriveLiveSession(lastId, lastStatus === 'ended' || lastStatus === 'closed' ? lastStatus : 'ended', lastMessages, lastCommands, null));
           return;
         }
         stopChildren();

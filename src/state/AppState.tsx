@@ -31,7 +31,7 @@ import {
 import { isTeamAccount, signInTeam, signOutTeam, subscribeTeamAuth, type TeamAccount } from '@/services/teamAuth';
 import { visitorDevice } from '@/services/visitorDevice';
 import { subscribeVisits } from '@/services/visits';
-import { isLocalPreviewHost, liveAssistDemoSession } from '@/lib/liveAssistDemo';
+import { completeDemoCommand, isLocalPreviewHost, pendingDemoSession } from '@/lib/liveAssistDemo';
 import {
   considerDeliveryCandidate,
   considerDirectResponse,
@@ -99,7 +99,7 @@ interface AppStateValue {
   notifyDemoActive: boolean;
   simulateLivePointer: (pointer: LivePointer) => void;
   simulateLiveSession: (session: LiveSession | null) => void;
-  sendDemoCommand: (command: LiveCommandRequest) => Promise<void>;
+  sendDemoCommand: (command: LiveCommandRequest) => Promise<string>;
   resolveDemoCommand: (type: LiveCommandType, status: LiveCommandStatus, sessionStatus?: string) => void;
   armDemoSayFailure: () => void;
   demoSession: LiveSession | null;
@@ -117,8 +117,9 @@ function isNotifyDemoStored() {
   return sessionStorage.getItem(NOTIFY_DEMO_KEY) === '1';
 }
 
-function shouldStartLocalPreview() {
-  return isNotifyDemoStored() || isLocalPreviewHost();
+function shouldSkipRemote() {
+  if (isLocalPreviewHost()) return false;
+  return isNotifyDemoStored();
 }
 
 let demoBannerTimer: ReturnType<typeof setTimeout> | null = null;
@@ -175,9 +176,9 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [deliveryEvents, setDeliveryEvents] = useState<DeliveryEvent[]>([]);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [openedEntry, setOpenedEntry] = useState<OpenedEntry | null>(null);
-  const [settingsReady, setSettingsReady] = useState(shouldStartLocalPreview);
-  const [visitsReady, setVisitsReady] = useState(shouldStartLocalPreview);
-  const [deliveryReady, setDeliveryReady] = useState(shouldStartLocalPreview);
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [visitsReady, setVisitsReady] = useState(false);
+  const [deliveryReady, setDeliveryReady] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [settingsAttempt, setSettingsAttempt] = useState(0);
   const [voiceGender, setVoiceGenderState] = useState<VoiceGender | null>(null);
@@ -188,16 +189,14 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const [banner, setBanner] = useState<AppBanner | null>(null);
   const [preparingMessage, setPreparingMessage] = useState<string | null>(null);
   const [demoDelivery, setDemoDelivery] = useState<DeliveryEvent | null>(null);
-  const [demoSession, setDemoSession] = useState<LiveSession | null>(() =>
-    isLocalPreviewHost() ? liveAssistDemoSession('ai_handling') : null,
-  );
+  const [demoSession, setDemoSession] = useState<LiveSession | null>(null);
   const [galleryToastVisible, setGalleryToastVisible] = useState(false);
   const pendingHome = useRef<boolean | null>(null);
   const galleryToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingName = useRef<string | null>(null);
   const pendingVoice = useRef<VoiceGender | null>(null);
   const authAccountRef = useRef<TeamAccount | null>(null);
-  const [authReady, setAuthReady] = useState(shouldStartLocalPreview);
+  const [authReady, setAuthReady] = useState(false);
   const [authAccount, setAuthAccount] = useState<TeamAccount | null>(null);
   const confirmedVoice = useRef<VoiceGender | null>(null);
   const voiceRequest = useRef(0);
@@ -208,12 +207,16 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   const livePointerRef = useRef<LivePointer>(emptyPointer);
   const visitWaiters = useRef<{ sessionId: string; resolve: (visit: Visit | null) => void }[]>([]);
   const fetchPointer = useRef(fetchLivePointer);
-  const skipRemote = useRef(shouldStartLocalPreview());
+  const [blockRemote, setBlockRemote] = useState(shouldSkipRemote);
+  const skipRemote = useRef(blockRemote);
+  useEffect(() => {
+    skipRemote.current = blockRemote;
+  }, [blockRemote]);
   const demoFailSay = useRef(false);
   const armDemoSayFailure = useCallback(() => {
     demoFailSay.current = true;
   }, []);
-  const [notifyDemoActive, setNotifyDemoActive] = useState(shouldStartLocalPreview);
+  const [notifyDemoActive, setNotifyDemoActive] = useState(false);
   const teamAccess = isTeamAccount(authAccount);
 
   const clearProtectedState = useCallback(() => {
@@ -348,7 +351,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
   }, [clearProtectedState]);
 
   useEffect(() => {
-    if (!authReady || !teamAccess || skipRemote.current) return;
+    if (!authReady || !teamAccess || blockRemote) return;
     return subscribeSettings(
       (settings) => {
         const remoteHome = settings.homeStatus === 'home';
@@ -388,10 +391,10 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         setSettingsError(null);
       },
     );
-  }, [authReady, settingsAttempt, teamAccess]);
+  }, [authReady, blockRemote, settingsAttempt, teamAccess]);
 
   useEffect(() => {
-    if (!authReady || !teamAccess || skipRemote.current) return;
+    if (!authReady || !teamAccess || blockRemote) return;
     return subscribeVisits(
       (nextVisits) => {
         setVisits(nextVisits);
@@ -404,10 +407,10 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       },
       handleVisitAdded,
     );
-  }, [authReady, handleVisitAdded, teamAccess]);
+  }, [authReady, blockRemote, handleVisitAdded, teamAccess]);
 
   useEffect(() => {
-    if (!authReady || !teamAccess || skipRemote.current) return;
+    if (!authReady || !teamAccess || blockRemote) return;
     return subscribeDeliveryEvents(
       (events) => {
         const visible = events.filter(isVisibleDeliveryEvent);
@@ -424,12 +427,12 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         showBanner(considerDeliveryCandidate({ memory: notifyMemory, eventId: event.eventId }));
       },
     );
-  }, [authReady, showBanner, teamAccess]);
+  }, [authReady, blockRemote, showBanner, teamAccess]);
 
   useEffect(() => {
-    if (!authReady || !teamAccess || skipRemote.current) return;
+    if (!authReady || !teamAccess || blockRemote) return;
     return subscribeLivePointer(handleLivePointer, () => undefined);
-  }, [authReady, handleLivePointer, teamAccess]);
+  }, [authReady, blockRemote, handleLivePointer, teamAccess]);
 
   useEffect(() => {
     if (!teamAccess) return;
@@ -459,6 +462,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
 
   const enableNotifyDemo = useCallback(() => {
     skipRemote.current = true;
+    setBlockRemote(true);
     if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(NOTIFY_DEMO_KEY, '1');
     setNotifyDemoActive(true);
     setAuthReady(true);
@@ -469,8 +473,8 @@ export function AppStateProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!isLocalPreviewHost() || typeof sessionStorage === 'undefined') return;
-    skipRemote.current = true;
-    sessionStorage.setItem(NOTIFY_DEMO_KEY, '1');
+    sessionStorage.removeItem(NOTIFY_DEMO_KEY);
+    skipRemote.current = false;
   }, []);
 
   const waitForVisit = useCallback((sessionId: string, timeoutMs = 12_000) => {
@@ -702,37 +706,14 @@ export function AppStateProvider({ children }: PropsWithChildren) {
         const failed = command.type === 'say' && demoFailSay.current;
         if (command.type === 'say') demoFailSay.current = false;
         const commandId = `demo-${Date.now()}`;
-        setDemoSession((current) => {
-          if (!current) return current;
-          const nextCommand = {
-            id: commandId,
-            type: command.type,
-            status: 'pending' as const,
-            text: command.type === 'say' ? command.text : null,
-          };
-          return deriveLiveSession(current.id, current.status, current.messages, [...current.commands, nextCommand]);
-        });
-        if (typeof window === 'undefined') return;
+        setDemoSession((current) => (current ? pendingDemoSession(current, command, commandId) : current));
+        if (typeof window === 'undefined') return commandId;
         window.setTimeout(() => {
-          setDemoSession((current) => {
-            if (!current) return current;
-            const commands = [...current.commands];
-            const index = [...commands].reverse().findIndex((item) => item.type === command.type);
-            if (index >= 0) {
-              commands[commands.length - 1 - index] = {
-                ...commands[commands.length - 1 - index],
-                status: failed ? 'failed' : 'done',
-              };
-            }
-            const messages =
-              command.type === 'say' && !failed
-                ? [...current.messages, { id: commandId, seq: current.messages.length + 1, role: 'user' as const, text: command.text }]
-                : current.messages;
-            const sessionStatus =
-              command.type === 'end' && !failed ? 'ended' : command.type === 'takeover' && !failed ? 'user_handling' : current.status;
-            return deriveLiveSession(current.id, sessionStatus, messages, commands);
-          });
+          setDemoSession((current) =>
+            current ? completeDemoCommand(current, command, commandId, failed) : current,
+          );
         }, command.type === 'say' ? 700 : 800);
+        return commandId;
       },
       armDemoSayFailure,
       resolveDemoCommand: (type, status, sessionStatus) => {

@@ -10,6 +10,7 @@ export const DIRECT_HANDLING = '직접 응대 중';
 export const SEND_BUTTON = '이 문구 보내기';
 export const SENDING_COPY = '보내는 중…';
 export const SENT_COPY = '송출 완료';
+export const MORE_PHRASES = '문구 더 보기';
 export const SEND_FAIL_COPY = '보내지 못했어요';
 export const HINT_PRESET = '문구를 누르면 누고가 바로 읽어요.';
 export const HINT_EDIT = '기존 문구를 바꿔 이번 응대에만 보내요.';
@@ -26,12 +27,11 @@ export function liveSaySource(original: string | null, current: string): 'preset
 }
 
 export function shouldBlockPhraseResend(status: PhraseSendStatus) {
-  return status === 'sending' || status === 'done';
+  return status === 'sending';
 }
 
 export function phraseStatusCopy(status: PhraseSendStatus) {
   if (status === 'sending') return SENDING_COPY;
-  if (status === 'done') return SENT_COPY;
   if (status === 'failed') return SEND_FAIL_COPY;
   return null;
 }

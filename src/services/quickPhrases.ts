@@ -1,3 +1,5 @@
+export const FREQUENT_PHRASE_COUNT = 4;
+
 export const DEFAULT_QUICK_PHRASES = [
   '잠시만요',
   '네?',
