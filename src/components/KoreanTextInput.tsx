@@ -8,12 +8,14 @@ export function KoreanTextInput({
   placeholder,
   accessibilityLabel,
   style,
+  onFocusChange,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
+  onFocusChange?: (focused: boolean) => void;
 }) {
   return (
     <View style={[styles.shell, style]}>
@@ -21,7 +23,9 @@ export function KoreanTextInput({
         accessibilityLabel={accessibilityLabel}
         autoCapitalize="none"
         autoCorrect={false}
+        onBlur={() => onFocusChange?.(false)}
         onChangeText={onChangeText}
+        onFocus={() => onFocusChange?.(true)}
         placeholder={placeholder}
         placeholderTextColor="#B0B6C4"
         style={styles.input}

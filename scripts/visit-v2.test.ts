@@ -1,11 +1,31 @@
 import { Timestamp } from 'firebase/firestore';
 
+import {
+  END_BUTTON,
+  ENDED_COPY,
+  ENDING_COPY,
+  HINT_CUSTOM,
+  HINT_EDIT,
+  HINT_PRESET,
+  NUGO_HANDLING,
+  SEND_BUTTON,
+  SEND_FAIL_COPY,
+  SENDING_COPY,
+  SENT_COPY,
+  SWITCHING_COPY,
+  liveSaySource,
+  phraseStatusCopy,
+  shouldBlockPhraseResend,
+} from '../src/lib/liveAssistCopy';
+import { LIVE_ASSIST_DEMO_SESSION_ID, liveAssistDemoSession } from '../src/lib/liveAssistDemo';
+import { aspectRatioValue, testPatternSize } from '../src/lib/videoAspect';
+import { SPEAKER_NUGO, SPEAKER_USER, SPEAKER_VISITOR, speakerName } from '../src/lib/speakers';
 import { displayNugoReply } from '../src/lib/visitCopy';
 import { formatClock, formatDayLabel, formatVisitTime, visitTitles } from '../src/lib/visits';
 import { seoulToday, seoulYmd } from '../src/lib/seoulTime';
 import { mapDeliveryEvent } from '../src/services/deliveryEvents';
-import { deriveLiveSession, liveCommandFields, mapLiveCommand, mapLiveMessage } from '../src/services/liveSession';
-import { mapVisitDocument } from '../src/services/visits';
+import { deriveLiveSession, liveCommandFields, mapLiveCommand, mapLiveMessage, mapSpeakingRole } from '../src/services/liveSession';
+import { mapVisitDocument, mapVisitType } from '../src/services/visits';
 
 function assert(condition: unknown, message: string) {
   if (!condition) throw new Error(message);
@@ -108,9 +128,42 @@ assert(resumed?.messages.some((item) => item.role === 'user' && item.text === '�
 const endedSample = deriveLiveSession('s_20261202_233237_y5b5', 'ended', piMessages, [
   mapLiveCommand('27fbb595-6540-439a-908f-44748c582a26', { type: 'end', status: 'done' })!,
 ]);
-assert(endedSample === null, 'ended sample hides chat');
+assert(endedSample?.phase === 'ended', 'ended sample keeps session for end copy');
+assert(endedSample?.inputEnabled === false, 'ended input off');
 assert(JSON.stringify(liveCommandFields({ type: 'takeover' })) === JSON.stringify({ type: 'takeover', status: 'pending' }), 'takeover payload');
 assert(JSON.stringify(liveCommandFields({ type: 'end' })) === JSON.stringify({ type: 'end', status: 'pending' }), 'end payload');
+assert(SWITCHING_COPY === '직접 응대로 전환 중…', 'switching copy');
+assert(ENDING_COPY === '응대 종료 중…', 'ending copy');
+assert(ENDED_COPY === '응대가 종료됐어요', 'ended copy');
+assert(END_BUTTON === '응대 종료', 'end button');
+assert(NUGO_HANDLING === '누고가 응대 중이에요', 'nugo handling copy');
+assert(SENDING_COPY === '보내는 중…', 'sending copy');
+assert(SENT_COPY === '송출 완료', 'sent copy');
+assert(SEND_FAIL_COPY === '보내지 못했어요', 'send fail copy');
+assert(SEND_BUTTON === '이 문구 보내기', 'send button');
+assert(HINT_PRESET.includes('바로 읽어요'), 'preset hint');
+assert(HINT_EDIT.includes('이번 응대에만'), 'edit hint');
+assert(HINT_CUSTOM.includes('읽어줘요'), 'custom hint');
+assert(liveSaySource('잠시만요', '잠시만요') === 'preset', 'unedited preset path');
+assert(liveSaySource('잠시만요', '조금만 기다려 주세요') === 'custom', 'edited custom path');
+assert(liveSaySource(null, '직접 입력') === 'custom', 'typed custom path');
+assert(shouldBlockPhraseResend('sending') === true, 'block while sending');
+assert(shouldBlockPhraseResend('done') === false, 'allow resend after success');
+assert(shouldBlockPhraseResend('failed') === false, 'retry after failure');
+assert(phraseStatusCopy('sending') === SENDING_COPY, 'sending copy under cards');
+assert(phraseStatusCopy('done') === null, 'no sent copy under cards');
+assert(speakerName('visitor') === SPEAKER_VISITOR, 'visitor label');
+assert(speakerName('nugo') === SPEAKER_NUGO, 'nugo label');
+assert(speakerName('user') === SPEAKER_USER, 'user label');
+assert(mapSpeakingRole({ speaking: 'visitor' }) === 'visitor', 'speaking visitor');
+assert(mapSpeakingRole({ currentSpeaker: 'nugo' }) === 'nugo', 'speaking nugo');
+assert(mapSpeakingRole({ turn: true }) === null, 'ignore non-role turn');
+assert(mapSpeakingRole({}) === null, 'missing speaking');
+assert(mapVisitType('parcel') === 'delivery', 'live type parcel');
+assert(mapVisitType('food_delivery') === 'delivery_food', 'live type food');
+assert(mapVisitType('general') === 'guest', 'live type general');
+assert(mapVisitType('') === 'unknown', 'empty type');
+assert(mapVisitType(undefined) === 'unknown', 'missing type');
 assert(
   JSON.stringify(liveCommandFields({ type: 'say', text: '잠시만요', textSource: 'preset' })) ===
     JSON.stringify({ type: 'say', text: '잠시만요', textSource: 'preset', endAfter: false, status: 'pending' }),
@@ -171,7 +224,24 @@ const ended = deriveLiveSession('s', 'user_handling', messages, [
   mapLiveCommand('t', { type: 'takeover', status: 'done' })!,
   mapLiveCommand('e', { type: 'end', status: 'done' })!,
 ]);
-assert(ended === null, 'ended session clears chat');
+assert(ended?.phase === 'ended', 'ended session shows ended phase');
+assert(ended?.inputEnabled === false, 'ended session locks input');
+const switchingCopy = deriveLiveSession('s', 'awaiting_user', messages, [mapLiveCommand('t', { type: 'takeover', status: 'pending' })!]);
+assert(switchingCopy?.phase === 'switching', 'pending takeover is switching');
+assert(switchingCopy?.inputEnabled === false, 'response locked until user_handling');
+const waitingUser = deriveLiveSession('s', 'awaiting_user', messages, []);
+assert(waitingUser?.inputEnabled === false, 'awaiting_user is not user_handling');
+const preview = liveAssistDemoSession('ai_handling');
+assert(preview.id === LIVE_ASSIST_DEMO_SESSION_ID, 'preview session id');
+assert(preview.phase === 'ai', 'preview starts as nugo handling');
+assert(preview.messages.some((item) => item.text.includes('도시가스')) === true, 'preview visitor line');
+assert(preview.messages.length >= 8, 'preview has a long thread');
+assert(preview.speakingRole === null, 'live speaking starts empty');
+assert(aspectRatioValue('16:9') === 16 / 9, '16:9 ratio');
+assert(aspectRatioValue('4:3') === 4 / 3, '4:3 ratio');
+assert(testPatternSize('16:9').width / testPatternSize('16:9').height === 16 / 9, '16:9 test source');
+assert(testPatternSize('4:3').width / testPatternSize('4:3').height === 4 / 3, '4:3 test source');
+assert(JSON.stringify(liveCommandFields({ type: 'end' })).includes('"status":"pending"'), 'end command is pending');
 
 const inspectionAt = '2026-12-02T14:33:29.951Z';
 assert(formatClock(inspectionAt) === '23:33', `clock ${formatClock(inspectionAt)}`);

@@ -1,161 +1,674 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { KoreanTextInput } from '@/components/KoreanTextInput';
+import { LineIcon } from '@/components/LineIcon';
+import { PhraseGrid } from '@/components/PhraseGrid';
+import { TypingBubble } from '@/components/TypingBubble';
 import { fontFamily, palette } from '@/constants/design';
-import { sendLiveCommand, type LiveCommandView, type LiveSession } from '@/services/liveSession';
-import { readQuickPhrases, writeQuickPhrases } from '@/services/quickPhrases';
+import {
+  DIRECT_HANDLING,
+  END_BUTTON,
+  END_ERROR,
+  ENDED_COPY,
+  ENDING_COPY,
+  HINT_CUSTOM,
+  HINT_EDIT,
+  HINT_PRESET,
+  NUGO_HANDLING,
+  SEND_BUTTON,
+  SWITCHING_COPY,
+  TAB_CUSTOM,
+  TAB_EDIT,
+  TAB_PRESET,
+  TAKEOVER_BUTTON,
+  VISIT_LINK,
+  liveSaySource,
+  phraseStatusCopy,
+  shouldBlockPhraseResend,
+  type PhraseSendStatus,
+} from '@/lib/liveAssistCopy';
+import { speakerName } from '@/lib/speakers';
+import { DEFAULT_QUICK_PHRASES, readQuickPhrases } from '@/services/quickPhrases';
+import type { LiveCommandRequest, LiveMessage, LiveRole, LiveSession } from '@/services/liveSession';
 
-const phaseLabel = {
-  ai: '누고 응대 중',
-  switching: '전환 확인 중',
-  direct: '직접 응대 중',
-  ending: '종료 확인 중',
-} as const;
+type Tab = 'preset' | 'edit' | 'custom';
 
-function commandNotice(command: LiveCommandView | undefined) {
-  if (!command || command.status === 'done') return null;
-  const name = command.type === 'takeover' ? '직접 응대 전환' : command.type === 'end' ? '응대 종료' : '문장 송출';
-  if (command.status === 'failed') return `${name}에 실패했어요. 스피커 재생은 확인되지 않았어요.`;
-  return `${name} 대기 중이에요.`;
-}
+const tabs: { id: Tab; label: string }[] = [
+  { id: 'preset', label: TAB_PRESET },
+  { id: 'edit', label: TAB_EDIT },
+  { id: 'custom', label: TAB_CUSTOM },
+];
 
-export function LiveAssist({ session }: { session: LiveSession }) {
-  const [draft, setDraft] = useState('');
-  const [phrasesOpen, setPhrasesOpen] = useState(false);
-  const [editingPhrases, setEditingPhrases] = useState(false);
-  const [phrases, setPhrases] = useState(readQuickPhrases);
-  const [sendError, setSendError] = useState<string | null>(null);
-  const [phraseNote, setPhraseNote] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const latest = [...session.commands].reverse().find((item) => item.status !== 'done') ?? [...session.commands].reverse()[0];
-  const notice = sendError ?? phraseNote ?? commandNotice(latest);
+const tabHint: Record<Tab, string> = {
+  preset: HINT_PRESET,
+  edit: HINT_EDIT,
+  custom: HINT_CUSTOM,
+};
 
-  const send = async (command: { type: 'takeover' } | { type: 'end' } | { type: 'say'; text: string; textSource: 'preset' | 'custom' }) => {
-    setSending(true);
-    setSendError(null);
+export function LiveAssist({
+  session,
+  preview = false,
+  onSend,
+  visitId,
+  onOpenVisit,
+}: {
+  session: LiveSession;
+  preview?: boolean;
+  onSend: (command: LiveCommandRequest) => Promise<string | void>;
+  visitId?: string | null;
+  onOpenVisit?: () => void;
+}) {
+  const openVisit = onOpenVisit ?? (visitId ? () => router.push(`/visit/${visitId}`) : undefined);
+  const phrases = useMemo(() => {
+    const stored = readQuickPhrases();
+    return stored.length ? stored : [...DEFAULT_QUICK_PHRASES];
+  }, []);
+  const [tab, setTab] = useState<Tab>('preset');
+  const [editDraft, setEditDraft] = useState('');
+  const [editOriginal, setEditOriginal] = useState<string | null>(null);
+  const [customDraft, setCustomDraft] = useState('');
+  const [flights, setFlights] = useState<Partial<Record<Tab, { text: string; at: number }>>>({});
+  const [endError, setEndError] = useState(false);
+  const replayKey = preview && session.phase === 'ai' ? session.id : '';
+  const [replay, setReplay] = useState({ key: replayKey, tick: 0 });
+  if (replay.key !== replayKey) setReplay({ key: replayKey, tick: 0 });
+  const [fadeTop, setFadeTop] = useState(false);
+  const [scrollActive, setScrollActive] = useState(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  const [assistHeight, setAssistHeight] = useState(0);
+  const stickToBottom = useRef(true);
+  const chatRef = useRef<ScrollView>(null);
+  const chatWebRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const scrollIdle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tabIndex = Math.max(0, tabs.findIndex((item) => item.id === tab));
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [tabSlide] = useState(() => new Animated.Value(tabIndex));
+  const [editorReveal] = useState(() => new Animated.Value(0));
+  const tabInner = Math.max(0, trackWidth - 8);
+  const tabWidth = tabInner > 0 ? tabInner / tabs.length : 0;
+  const editorOpen = tab === 'edit' && Boolean(editDraft || editOriginal);
+
+  useEffect(() => {
+    if (!replayKey) return;
+    const timer = setTimeout(() => {
+      setReplay((current) => (current.key === replayKey ? { key: replayKey, tick: 1 } : current));
+    }, 1400);
+    return () => clearTimeout(timer);
+  }, [replayKey]);
+
+  const previewSpeaking: LiveRole | null = replayKey ? (replay.tick === 0 ? 'visitor' : 'nugo') : null;
+  const typingRole = preview ? previewSpeaking : session.speakingRole;
+  const latest = session.messages[session.messages.length - 1];
+  const showTyping =
+    Boolean(typingRole) &&
+    session.phase !== 'ended' &&
+    session.phase !== 'ending' &&
+    (preview || latest?.role !== typingRole);
+
+  useEffect(() => {
+    const animation = Animated.spring(tabSlide, {
+      toValue: tabIndex,
+      damping: 16,
+      stiffness: 240,
+      mass: 0.7,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [tabIndex, tabSlide]);
+
+  useEffect(() => {
+    const animation = Animated.timing(editorReveal, {
+      toValue: editorOpen ? 1 : 0,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [editorOpen, editorReveal]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const viewport = window.visualViewport;
+    const onResize = () => {
+      setKeyboardInset(Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop));
+    };
+    onResize();
+    viewport.addEventListener('resize', onResize);
+    viewport.addEventListener('scroll', onResize);
+    return () => {
+      viewport.removeEventListener('resize', onResize);
+      viewport.removeEventListener('scroll', onResize);
+    };
+  }, []);
+
+  const flightCommand = (tabId: Tab) => {
+    const flight = flights[tabId];
+    if (!flight) return undefined;
+    return session.commands.slice(flight.at).find((item) => item.type === 'say' && item.text === flight.text);
+  };
+  const tabSending = (tabId: Tab) => {
+    const flight = flights[tabId];
+    if (!flight) return false;
+    const command = flightCommand(tabId);
+    return !command || command.status === 'pending';
+  };
+  const presetSending = tabSending('preset') ? flights.preset?.text ?? null : null;
+  const editSending = tabSending('edit');
+  const customSending = tabSending('custom');
+  const editFailed = flightCommand('edit')?.status === 'failed';
+  const customFailed = flightCommand('custom')?.status === 'failed';
+
+  const sendText = async (tabId: Tab, text: string, original: string | null) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    if (shouldBlockPhraseResend(tabSending(tabId) ? 'sending' : 'idle')) return;
+    setFlights((current) => ({ ...current, [tabId]: { text: trimmed, at: session.commands.length } }));
     try {
-      await sendLiveCommand(session.id, command);
-      if (command.type === 'say') setDraft('');
-    } catch (error) {
-      const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
-      console.error('[live:command]', code, error);
-      setSendError('명령을 만들지 못했어요. 스피커 재생은 확인되지 않았어요.');
-    } finally {
-      setSending(false);
+      await onSend({ type: 'say', text: trimmed, textSource: liveSaySource(original, trimmed) });
+    } catch {
+      setFlights((current) => {
+        const next = { ...current };
+        delete next[tabId];
+        return next;
+      });
     }
   };
 
+  const markScroll = (node: { scrollTop: number; clientHeight: number; scrollHeight: number }) => {
+    setFadeTop(node.scrollTop > 8);
+    stickToBottom.current = node.scrollTop + node.clientHeight >= node.scrollHeight - 28;
+    const track = trackRef.current;
+    const thumb = thumbRef.current;
+    if (!track || !thumb) return;
+    const overflow = node.scrollHeight > node.clientHeight + 4;
+    track.style.opacity = overflow ? '1' : '0';
+    if (!overflow) return;
+    const thumbH = Math.max(22, (node.clientHeight / node.scrollHeight) * node.clientHeight);
+    const maxTop = Math.max(0, node.clientHeight - thumbH);
+    const top = node.scrollHeight === node.clientHeight ? 0 : (node.scrollTop / (node.scrollHeight - node.clientHeight)) * maxTop;
+    thumb.style.height = `${thumbH}px`;
+    thumb.style.transform = `translateY(${top}px)`;
+  };
+
+  const onChatScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    markScroll({
+      scrollTop: contentOffset.y,
+      clientHeight: layoutMeasurement.height,
+      scrollHeight: contentSize.height,
+    });
+  };
+
+  const bumpScrollbar = () => {
+    setScrollActive(true);
+    if (scrollIdle.current) clearTimeout(scrollIdle.current);
+    scrollIdle.current = setTimeout(() => setScrollActive(false), 260);
+  };
+
+  const pinChatToLatest = () => {
+    if (!stickToBottom.current) return;
+    if (Platform.OS === 'web' && chatWebRef.current) {
+      const node = chatWebRef.current;
+      node.scrollTop = node.scrollHeight;
+      requestAnimationFrame(() => {
+        node.scrollTop = node.scrollHeight;
+        markScroll(node);
+      });
+      return;
+    }
+    chatRef.current?.scrollToEnd({ animated: false });
+  };
+
+  useEffect(() => {
+    pinChatToLatest();
+    const timer = setTimeout(pinChatToLatest, 80);
+    return () => clearTimeout(timer);
+  }, [session.messages.length, showTyping]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sendEnd = async () => {
+    setEndError(false);
+    try {
+      await onSend({ type: 'end' });
+    } catch {
+      setEndError(true);
+    }
+  };
+
+  const editStatus: PhraseSendStatus = editSending ? 'sending' : editFailed ? 'failed' : 'idle';
+  const customStatus: PhraseSendStatus = customSending ? 'sending' : customFailed ? 'failed' : 'idle';
+  const dockHeight = tab === 'custom' || editorOpen ? 96 : 0;
+  const reserved = 40 + 20 + 44 + 24 + dockHeight + (keyboardInset > 80 ? 24 : 0);
+  const phraseMax = Math.max(0, Math.min(editorOpen ? 52 : 128, assistHeight - reserved - 64));
+
+  const thread = (
+    <>
+      {session.messages.map((message) => (
+        <ChatBubble key={message.id} message={message} />
+      ))}
+      {showTyping && typingRole ? <TypingBubble role={typingRole} /> : null}
+    </>
+  );
+
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.phase}>{phaseLabel[session.phase]}</Text>
-      <View style={styles.thread}>
-        {session.messages.map((message) => {
-          const mine = message.role !== 'visitor';
-          return (
-            <View key={message.id} style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleVisitor]}>
-              <Text style={styles.speaker}>{message.role === 'visitor' ? '방문자' : message.role === 'user' ? '내 응대' : '누고'}</Text>
-              <Text style={styles.bubbleText}>{message.text}</Text>
-            </View>
-          );
-        })}
+    <View onLayout={(event) => setAssistHeight(event.nativeEvent.layout.height)} style={styles.wrap}>
+      <View style={styles.phaseRow}>
+        <Text style={styles.phase}>
+          {session.phase === 'ended'
+            ? ENDED_COPY
+            : session.phase === 'ending'
+              ? ENDING_COPY
+              : session.phase === 'direct'
+                ? DIRECT_HANDLING
+                : session.phase === 'switching'
+                  ? SWITCHING_COPY
+                  : NUGO_HANDLING}
+        </Text>
+        {session.phase === 'ended' && openVisit ? (
+          <Pressable accessibilityRole="button" onPress={openVisit}>
+            <Text style={styles.visitLink}>{VISIT_LINK}</Text>
+          </Pressable>
+        ) : null}
       </View>
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-      {!session.inputEnabled ? (
+
+      <View style={styles.chatShell}>
+        {Platform.OS === 'web' ? (
+          <div
+            data-nugo-chat="1"
+            onScroll={(event) => {
+              bumpScrollbar();
+              markScroll(event.currentTarget);
+            }}
+            ref={(node) => {
+              chatWebRef.current = node;
+              if (node) pinChatToLatest();
+            }}
+            style={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+            <style>{'[data-nugo-chat]::-webkit-scrollbar{display:none;width:0;height:0}'}</style>
+            {thread}
+          </div>
+        ) : (
+          <ScrollView
+            onContentSizeChange={pinChatToLatest}
+            onScroll={onChatScroll}
+            ref={chatRef}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            style={styles.chat}>
+            {thread}
+          </ScrollView>
+        )}
+        {Platform.OS === 'web' ? (
+          <div
+            ref={trackRef}
+            style={{
+              position: 'absolute',
+              top: 4,
+              right: 1,
+              bottom: 4,
+              width: scrollActive ? 5 : 3,
+              borderRadius: 99,
+              background: 'transparent',
+              opacity: 0,
+              transition: 'width 160ms ease, opacity 180ms ease',
+              pointerEvents: 'none',
+            }}>
+            <div
+              ref={thumbRef}
+              style={{
+                width: '100%',
+                borderRadius: 99,
+                background: scrollActive ? 'rgba(39, 54, 95, 0.42)' : 'rgba(39, 54, 95, 0.22)',
+                transition: 'background-color 160ms ease',
+              }}
+            />
+          </div>
+        ) : null}
+        {fadeTop ? (
+          <View pointerEvents="none" style={styles.fade}>
+            {Platform.OS === 'web' ? (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: `linear-gradient(to bottom, ${palette.background}, rgba(244, 246, 251, 0))`,
+                }}
+              />
+            ) : (
+              <View style={styles.fadeNative} />
+            )}
+          </View>
+        ) : null}
+      </View>
+
+      {session.phase === 'ai' || session.phase === 'switching' ? (
         <Pressable
           accessibilityRole="button"
-          disabled={sending || session.phase === 'switching' || session.phase === 'ending'}
-          onPress={() => void send({ type: 'takeover' })}
-          style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-          <Text style={styles.primaryText}>직접 대응하기</Text>
+          disabled={session.phase === 'switching'}
+          onPress={() => void onSend({ type: 'takeover' })}
+          style={({ pressed }) => [styles.primary, session.phase === 'switching' && styles.disabled, pressed && styles.pressShrink]}>
+          <Text style={styles.primaryText}>{session.phase === 'switching' ? SWITCHING_COPY : TAKEOVER_BUTTON}</Text>
         </Pressable>
-      ) : (
-        <View style={styles.composer}>
-          <Pressable accessibilityRole="button" onPress={() => setPhrasesOpen((open) => !open)} style={styles.secondary}>
-            <Text style={styles.secondaryText}>빠른 문구</Text>
-          </Pressable>
-          <KoreanTextInput accessibilityLabel="직접 응대 문장" onChangeText={setDraft} placeholder="전달할 말" value={draft} />
-          <Pressable
-            accessibilityRole="button"
-            disabled={sending || draft.trim().length === 0}
-            onPress={() => void send({ type: 'say', text: draft.trim(), textSource: 'custom' })}
-            style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-            <Text style={styles.primaryText}>전송</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            disabled={sending}
-            onPress={() => void send({ type: 'end' })}
-            style={styles.secondary}>
-            <Text style={styles.secondaryText}>직접 응대 종료하기</Text>
-          </Pressable>
-          {phrasesOpen ? (
-            <View style={styles.sheet}>
-              <View style={styles.modeRow}>
-                <Pressable accessibilityRole="button" onPress={() => setEditingPhrases(false)} style={[styles.mode, !editingPhrases && styles.modeOn]}>
-                  <Text style={[styles.modeText, !editingPhrases && styles.modeTextOn]}>보내기</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => setEditingPhrases(true)} style={[styles.mode, editingPhrases && styles.modeOn]}>
-                  <Text style={[styles.modeText, editingPhrases && styles.modeTextOn]}>문구 수정</Text>
-                </Pressable>
-              </View>
-              {phrases.map((phrase, index) =>
-                editingPhrases ? (
-                  <KoreanTextInput
-                    accessibilityLabel={`빠른 문구 ${index + 1}`}
-                    key={`edit-${index}`}
-                    onChangeText={(value) => {
-                      setPhrases((current) => current.map((item, itemIndex) => (itemIndex === index ? value : item)));
-                    }}
-                    value={phrase}
-                  />
-                ) : (
-                  <Pressable accessibilityRole="button" disabled={sending || phrase.trim().length === 0} key={`send-${index}`} onPress={() => void send({ type: 'say', text: phrase.trim(), textSource: 'preset' })} style={styles.phrase}>
-                    <Text style={styles.phraseText}>{phrase}</Text>
-                  </Pressable>
-                ),
-              )}
-              {editingPhrases ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    writeQuickPhrases(phrases);
-                    setPhraseNote('문구를 이 기기에 저장했어요. 스피커로는 보내지 않았어요.');
+      ) : null}
+
+      {session.inputEnabled ? (
+        <View style={styles.panel}>
+          <View
+            onLayout={(event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width)}
+            style={styles.tabTrack}>
+            {tabWidth > 0 ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.tabThumb,
+                  {
+                    width: tabWidth,
+                    transform: [
+                      {
+                        translateX: tabSlide.interpolate({
+                          inputRange: tabs.map((_, index) => index),
+                          outputRange: tabs.map((_, index) => index * tabWidth),
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              />
+            ) : null}
+            {tabs.map((item) => (
+              <Pressable
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === item.id }}
+                key={item.id}
+                onPress={() => setTab(item.id)}
+                style={({ pressed }) => [styles.tab, pressed && styles.pressShrink]}>
+                <Text style={[styles.tabLabel, tab === item.id && styles.tabLabelOn]}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <Text style={styles.hint}>{tabHint[tab]}</Text>
+
+          {tab !== 'custom' ? (
+            <ScrollView
+              nestedScrollEnabled
+              showsVerticalScrollIndicator={false}
+              style={[styles.phraseScroll, { maxHeight: phraseMax }]}>
+              <View style={styles.grid}>
+                <PhraseGrid
+                  onPress={(phrase) => {
+                    if (tab === 'preset') {
+                      void sendText('preset', phrase, phrase);
+                      return;
+                    }
+                    setEditDraft(phrase);
+                    setEditOriginal(phrase);
                   }}
-                  style={styles.primary}>
-                  <Text style={styles.primaryText}>문구 저장</Text>
-                </Pressable>
+                  phrases={phrases}
+                  selectedText={tab === 'edit' ? editOriginal : null}
+                  sendingText={tab === 'preset' ? presetSending : null}
+                />
+              </View>
+            </ScrollView>
+          ) : null}
+
+          {tab === 'edit' ? (
+            <Animated.View
+              style={[
+                styles.editorDock,
+                {
+                  maxHeight: editorReveal.interpolate({ inputRange: [0, 1], outputRange: [0, 96] }),
+                  opacity: editorReveal,
+                },
+              ]}>
+              {editorOpen ? (
+                <>
+                  <ClearableInput
+                    accessibilityLabel="수정할 문구"
+                    onChangeText={setEditDraft}
+                    onClear={() => setEditDraft('')}
+                    placeholder="문구를 고친 뒤 보내기"
+                    value={editDraft}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={!editDraft.trim() || editSending}
+                    onPress={() => void sendText('edit', editDraft, editOriginal)}
+                    style={({ pressed }) => [styles.send, (!editDraft.trim() || editSending) && styles.disabled, pressed && styles.pressShrink]}>
+                    <Text style={styles.sendText}>{SEND_BUTTON}</Text>
+                  </Pressable>
+                  {phraseStatusCopy(editStatus) ? <Text style={styles.status}>{phraseStatusCopy(editStatus)}</Text> : null}
+                </>
               ) : null}
+            </Animated.View>
+          ) : null}
+
+          {tab === 'custom' ? (
+            <View style={styles.editorDock}>
+              <ClearableInput
+                accessibilityLabel="직접 입력"
+                onChangeText={setCustomDraft}
+                onClear={() => setCustomDraft('')}
+                placeholder="직접 입력"
+                value={customDraft}
+              />
+              <Pressable
+                accessibilityRole="button"
+                disabled={!customDraft.trim() || customSending}
+                onPress={() => void sendText('custom', customDraft, null)}
+                style={({ pressed }) => [styles.send, (!customDraft.trim() || customSending) && styles.disabled, pressed && styles.pressShrink]}>
+                <Text style={styles.sendText}>{SEND_BUTTON}</Text>
+              </Pressable>
+              {phraseStatusCopy(customStatus) ? <Text style={styles.status}>{phraseStatusCopy(customStatus)}</Text> : null}
             </View>
           ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void sendEnd()}
+            style={({ pressed }) => [styles.end, pressed && styles.pressShrink]}>
+            <Text style={styles.endText}>{END_BUTTON}</Text>
+          </Pressable>
+          {endError ? <Text style={styles.endError}>{END_ERROR}</Text> : null}
         </View>
-      )}
+      ) : null}
+    </View>
+  );
+}
+
+function ChatBubble({ message }: { message: LiveMessage }) {
+  const visitor = message.role === 'visitor';
+  return (
+    <View style={[styles.bubbleRow, visitor ? styles.left : styles.right]}>
+      <View style={styles.stack}>
+        <Text style={[styles.speaker, visitor ? styles.speakerLeft : styles.speakerRight]}>{speakerName(message.role)}</Text>
+        <View
+          style={[
+            styles.bubble,
+            visitor && styles.visitorBubble,
+            message.role === 'nugo' && styles.nugoBubble,
+            message.role === 'user' && styles.userBubble,
+          ]}>
+          <Text style={[styles.bubbleText, visitor && styles.visitorText]}>{message.text}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function ClearableInput({
+  value,
+  onChangeText,
+  onClear,
+  placeholder,
+  accessibilityLabel,
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  onClear: () => void;
+  placeholder?: string;
+  accessibilityLabel?: string;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[styles.inputRow, focused && styles.inputRowFocus]}>
+      <KoreanTextInput
+        accessibilityLabel={accessibilityLabel}
+        onChangeText={onChangeText}
+        onFocusChange={setFocused}
+        placeholder={placeholder}
+        style={styles.input}
+        value={value}
+      />
+      {value ? (
+        <Pressable
+          accessibilityLabel="입력 지우기"
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onClear}
+          style={({ pressed }) => [styles.clear, pressed && styles.pressShrink]}>
+          <LineIcon color={palette.muted} name="close" size={14} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
-  phase: { color: palette.ink, fontFamily, fontSize: 16, fontWeight: '800' },
-  thread: { gap: 8 },
-  bubble: { maxWidth: '86%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
-  bubbleVisitor: { alignSelf: 'flex-start', backgroundColor: palette.soft },
-  bubbleMine: { alignSelf: 'flex-end', backgroundColor: palette.keySoft },
-  speaker: { color: palette.muted, fontFamily, fontSize: 11, fontWeight: '700' },
-  bubbleText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '500', lineHeight: 20 },
-  notice: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '600' },
-  primary: { minHeight: 48, borderRadius: 14, backgroundColor: palette.key, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: palette.surface, fontFamily, fontSize: 14, fontWeight: '700' },
-  secondary: { minHeight: 42, borderRadius: 14, backgroundColor: palette.keySoft, alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { color: palette.key, fontFamily, fontSize: 13, fontWeight: '700' },
-  composer: { gap: 8 },
-  sheet: { gap: 8, backgroundColor: palette.surface, borderRadius: 18, padding: 12 },
-  modeRow: { flexDirection: 'row', backgroundColor: palette.soft, borderRadius: 14, padding: 4, gap: 4 },
-  mode: { flex: 1, minHeight: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  modeOn: { backgroundColor: palette.key },
-  modeText: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '700' },
-  modeTextOn: { color: palette.surface },
-  phrase: { minHeight: 42, borderRadius: 12, backgroundColor: palette.soft, justifyContent: 'center', paddingHorizontal: 12 },
-  phraseText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '600' },
-  pressed: { opacity: 0.72 },
+  wrap: { flex: 1, minHeight: 0, overflow: 'hidden', gap: 6 },
+  phaseRow: { minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 },
+  phase: { color: palette.ink, fontFamily, fontSize: 15, fontWeight: '700' },
+  visitLink: { color: palette.key, fontFamily, fontSize: 13, fontWeight: '700' },
+  chatShell: { flex: 1, minHeight: 64, overflow: 'hidden', position: 'relative' },
+  chat: { flex: 1, minHeight: 0, overflow: 'hidden' },
+  fade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 28,
+  },
+  fadeNative: {
+    flex: 1,
+    backgroundColor: palette.background,
+    opacity: 0.86,
+  },
+  bubbleRow: { width: '100%', marginBottom: 8, flexDirection: 'row' },
+  left: { justifyContent: 'flex-start' },
+  right: { justifyContent: 'flex-end' },
+  stack: { maxWidth: '84%', gap: 4 },
+  speaker: { color: palette.muted, fontFamily, fontSize: 11, fontWeight: '600' },
+  speakerLeft: { textAlign: 'left' },
+  speakerRight: { textAlign: 'right' },
+  bubble: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
+  visitorBubble: { backgroundColor: '#DDE3F0' },
+  nugoBubble: { backgroundColor: palette.keySoft },
+  userBubble: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  bubbleText: { color: palette.ink, fontFamily, fontSize: 14, fontWeight: '500', lineHeight: 21 },
+  visitorText: { color: '#1C2333' },
+  primary: {
+    minHeight: 48,
+    borderRadius: 16,
+    backgroundColor: palette.key,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  primaryText: { color: palette.surface, fontFamily, fontSize: 15, fontWeight: '700' },
+  disabled: { opacity: 0.55 },
+  pressShrink: { transform: [{ scale: 0.97 }] },
+  panel: {
+    gap: 6,
+    paddingTop: 8,
+    boxShadow: '0 -10px 18px rgba(28, 35, 51, 0.06)',
+    flexShrink: 0,
+    backgroundColor: palette.background,
+  },
+  tabTrack: {
+    position: 'relative',
+    flexDirection: 'row',
+    backgroundColor: palette.soft,
+    borderRadius: 16,
+    padding: 4,
+    flexShrink: 0,
+  },
+  tabThumb: {
+    position: 'absolute',
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderRadius: 12,
+    backgroundColor: palette.surface,
+  },
+  tab: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
+  tabLabel: { color: palette.muted, fontFamily, fontSize: 13, fontWeight: '600' },
+  tabLabelOn: { color: palette.ink, fontWeight: '800' },
+  hint: { color: palette.muted, fontFamily, fontSize: 12, fontWeight: '500', lineHeight: 18, paddingHorizontal: 2, flexShrink: 0 },
+  phraseScroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 2 },
+  editorDock: {
+    gap: 8,
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  inputRow: {
+    position: 'relative',
+    justifyContent: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: palette.line,
+    backgroundColor: palette.surface,
+  },
+  inputRowFocus: {
+    borderColor: palette.key,
+    backgroundColor: '#FFFFFF',
+    boxShadow: '0 0 0 3px rgba(39, 54, 95, 0.12)',
+  },
+  input: { backgroundColor: 'transparent', paddingRight: 36 },
+  clear: {
+    position: 'absolute',
+    right: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E4E7F0',
+  },
+  send: {
+    minHeight: 40,
+    borderRadius: 14,
+    backgroundColor: palette.key,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendText: { color: palette.surface, fontFamily, fontSize: 14, fontWeight: '700' },
+  status: { color: palette.key, fontFamily, fontSize: 12, fontWeight: '700' },
+  end: {
+    minHeight: 42,
+    borderRadius: 14,
+    backgroundColor: palette.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  endText: { color: '#9B2C3C', fontFamily, fontSize: 14, fontWeight: '700' },
+  endError: { color: palette.danger, fontFamily, fontSize: 12, fontWeight: '600' },
 });

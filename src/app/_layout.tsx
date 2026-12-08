@@ -35,6 +35,7 @@ export default function RootLayout() {
             <Tabs.Screen name="monitor" options={{ href: null }} />
             <Tabs.Screen name="report" options={{ href: null }} />
             <Tabs.Screen name="visit/[id]" options={{ href: null }} />
+            <Tabs.Screen name="notify-demo" options={{ href: null }} />
           </Tabs>
           <EventBanner />
           <VisitPopup />
@@ -51,7 +52,9 @@ function PhoneStage({ children }: { children: ReactNode }) {
   const desktop = Platform.OS === 'web' && width >= 768;
   return (
     <View style={styles.canvas}>
-      <View style={[styles.phone, desktop ? { width: 390, height: Math.min(844, height) } : null]}>{children}</View>
+      <View nativeID="nugo-phone" style={[styles.phone, desktop ? { width: 390, height: Math.min(844, height) } : null]}>
+        {children}
+      </View>
     </View>
   );
 }
@@ -65,6 +68,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   phone: {
+    position: 'relative',
     width: '100%',
     height: '100%',
     maxHeight: '100%',

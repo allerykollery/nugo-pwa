@@ -42,19 +42,16 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 기존 등기 방문 기록
     match /visits/{visitId} {
       allow read: if isTeam();
       allow write: if false;
     }
 
-    // 배달 감지 기록
     match /delivery_events/{eventId} {
       allow read: if isTeam();
       allow write: if false;
     }
 
-    // 방문 일정. 팀 Google 계정만 조회·추가·수정·삭제한다.
     match /visit_schedules/{scheduleId} {
       allow read, delete: if isTeam();
       allow create, update: if isTeam()

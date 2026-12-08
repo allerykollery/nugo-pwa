@@ -7,6 +7,7 @@ export const visitTitles: Record<VisitType, string> = {
   delivery_food: '음식 배달',
   guest: '일반 방문',
   inspection: '점검 방문',
+  repair: '수리 및 설치 방문',
   unconfirmed: '유형 확인 필요',
   unknown: '이상 상황',
 };
@@ -17,6 +18,7 @@ export const visitEmoji: Record<VisitType, string> = {
   delivery_food: '🍱',
   guest: '👋',
   inspection: '🔧',
+  repair: '🔧',
   unconfirmed: '❔',
   unknown: '🚨',
 };
@@ -28,7 +30,7 @@ export type BadgeTone = 'warning' | 'success' | 'danger';
 export function historyBadge(visit: Visit): { label: string; tone: BadgeTone } {
   if (visit.riskLevel !== 'normal') return { label: '확인 필요', tone: 'danger' };
   if (visit.status === 'declined') return { label: '재배달 안내', tone: 'success' };
-  if (visit.status === 'completed') return { label: 'AI 응대 완료', tone: 'success' };
+  if (visit.status === 'completed') return { label: '자동응대완료', tone: 'success' };
   return { label: '직접 대응 필요', tone: 'warning' };
 }
 

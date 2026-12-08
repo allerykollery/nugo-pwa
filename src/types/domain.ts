@@ -1,4 +1,12 @@
-export type VisitType = 'registered_mail' | 'delivery' | 'delivery_food' | 'guest' | 'inspection' | 'unconfirmed' | 'unknown';
+export type VisitType =
+  | 'registered_mail'
+  | 'delivery'
+  | 'delivery_food'
+  | 'guest'
+  | 'inspection'
+  | 'repair'
+  | 'unconfirmed'
+  | 'unknown';
 
 export type VisitStatus = 'completed' | 'action_required' | 'declined';
 export type VisitRiskLevel = 'normal' | 'unusual' | 'threat';
@@ -38,6 +46,8 @@ export interface Visit {
   status: VisitStatus;
   riskLevel: VisitRiskLevel;
   userWasHome?: boolean;
+  sessionId?: string;
+  interventionRequested?: boolean;
   media: VisitMedia;
 }
 

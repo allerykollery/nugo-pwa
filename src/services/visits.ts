@@ -16,6 +16,7 @@ const visitTypes = new Set<VisitType>([
   'delivery_food',
   'guest',
   'inspection',
+  'repair',
   'unconfirmed',
   'unknown',
 ]);
@@ -25,6 +26,9 @@ const v2TypeMap: Record<string, VisitType> = {
   parcel: 'delivery',
   food_delivery: 'delivery_food',
   inspection: 'inspection',
+  repair: 'repair',
+  installation: 'repair',
+  repair_and_installation: 'repair',
   general: 'guest',
   risk_unknown: 'unconfirmed',
   unclear: 'unconfirmed',
@@ -35,6 +39,10 @@ function readType(value: unknown): { type: VisitType; needsConfirmation: boolean
   if (v2TypeMap[value]) return { type: v2TypeMap[value], needsConfirmation: value === 'risk_unknown' || value === 'unclear' };
   if (visitTypes.has(value as VisitType)) return { type: value as VisitType, needsConfirmation: false };
   return { type: 'unconfirmed', needsConfirmation: true };
+}
+
+export function mapVisitType(value: unknown): VisitType {
+  return readType(value).type;
 }
 
 function readText(value: unknown) {
@@ -102,6 +110,7 @@ export function mapVisitDocument(id: string, data: Record<string, unknown>): Vis
   const mediaUrl = readMedia(data);
   const mediaType = data.mediaType === 'video' ? 'video' : 'photo';
   const duration = typeof data.durationSeconds === 'number' ? data.durationSeconds : typeof data.durationSec === 'number' ? data.durationSec : undefined;
+  const sessionId = typeof data.sessionId === 'string' && data.sessionId.trim() ? data.sessionId.trim() : undefined;
 
   let status: VisitStatus = 'action_required';
   let riskLevel: VisitRiskLevel = parsedType.needsConfirmation ? 'unusual' : 'normal';
@@ -135,6 +144,8 @@ export function mapVisitDocument(id: string, data: Record<string, unknown>): Vis
     status,
     riskLevel,
     ...(userWasHome !== undefined ? { userWasHome } : {}),
+    ...(sessionId ? { sessionId } : {}),
+    ...(data.interventionRequested === true ? { interventionRequested: true } : {}),
     media: {
       type: mediaType,
       uri: mediaUrl,
@@ -150,7 +161,7 @@ export function subscribeVisits(
   onAdded?: (visit: Visit) => void,
 ): Unsubscribe {
   const knownIds = new Set<string>();
-  const startedAt = Date.now();
+  let primed = false;
 
   return onSnapshot(
     query(collection(getFirebaseDb(), 'visits'), orderBy('createdAt', 'desc')),
@@ -161,11 +172,15 @@ export function subscribeVisits(
       });
       onData(visits);
 
-      const withinGrace = Date.now() - startedAt < 2500;
+      if (!primed) {
+        for (const visit of visits) knownIds.add(visit.id);
+        if (!snapshot.metadata.fromCache) primed = true;
+        return;
+      }
+
       for (const change of snapshot.docChanges()) {
         if (change.type !== 'added' || knownIds.has(change.doc.id)) continue;
         knownIds.add(change.doc.id);
-        if (withinGrace) continue;
         const visit = mapVisitDocument(change.doc.id, change.doc.data() as Record<string, unknown>);
         if (visit) onAdded?.(visit);
       }

@@ -1,15 +1,19 @@
+import { usePathname } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fontFamily, palette } from '@/constants/design';
+import { isLocalPreviewHost } from '@/lib/liveAssistDemo';
 import { useAppState } from '@/state/AppState';
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { authEmail, authReady, isTeam, signInForTeam } = useAppState();
+  const path = usePathname();
+  const { authEmail, authReady, isTeam, notifyDemoActive, signInForTeam } = useAppState();
   const [loginError, setLoginError] = useState<string | null>(null);
   const denied = authReady && Boolean(authEmail) && !isTeam;
 
+  if (notifyDemoActive || path === '/notify-demo' || (path === '/monitor' && isLocalPreviewHost())) return children;
   if (authReady && isTeam) return children;
 
   return (

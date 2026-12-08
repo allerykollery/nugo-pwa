@@ -14,6 +14,7 @@ export type IconName =
   | 'food'
   | 'guest'
   | 'inspection'
+  | 'repair'
   | 'question'
   | 'alert'
   | 'camera'
@@ -21,7 +22,8 @@ export type IconName =
   | 'family'
   | 'report'
   | 'speaker'
-  | 'speakerOff';
+  | 'speakerOff'
+  | 'expand';
 
 export function LineIcon({
   name,
@@ -102,7 +104,7 @@ export function LineIcon({
           <Path {...stroke} d="M5.5 20a6.5 6.5 0 0 1 13 0" />
         </>
       ) : null}
-      {name === 'inspection' ? (
+      {name === 'inspection' || name === 'repair' ? (
         <>
           <Path {...stroke} d="M8 5H6a1 1 0 0 0-1 1v14h14V6a1 1 0 0 0-1-1h-2M9 3h6v4H9z" />
           <Path {...stroke} d="m8.5 14 2.2 2.2 4.8-5" />
@@ -153,6 +155,14 @@ export function LineIcon({
       {name === 'speakerOff' ? (
         <>
           <Path {...stroke} d="M4 10h4l5-4v12l-5-4H4zM16 10l5 5M21 10l-5 5" />
+        </>
+      ) : null}
+      {name === 'expand' ? (
+        <>
+          <Path {...stroke} d="M9 4H4v5M4 4l6 6" />
+          <Path {...stroke} d="M15 4h5v5M20 4l-6 6" />
+          <Path {...stroke} d="M9 20H4v-5M4 20l6-6" />
+          <Path {...stroke} d="M15 20h5v-5M20 20l-6-6" />
         </>
       ) : null}
     </Svg>
