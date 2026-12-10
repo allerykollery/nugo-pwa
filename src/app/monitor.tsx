@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,7 +7,6 @@ import { DoorStream } from '@/components/DoorStream';
 import { LineIcon } from '@/components/LineIcon';
 import { LiveAssist } from '@/components/LiveAssist';
 import { fontFamily, palette } from '@/constants/design';
-import { completeDemoCommand, isLocalPreviewHost, liveAssistDemoSession, pendingDemoSession } from '@/lib/liveAssistDemo';
 import { sendLiveCommand, subscribeLiveSession, type LiveCommandRequest, type LiveSession } from '@/services/liveSession';
 import { useAppState } from '@/state/AppState';
 
@@ -22,43 +21,23 @@ export default function MonitorScreen() {
     visits,
     signInForTeam,
   } = useAppState();
-  const localPreview = isLocalPreviewHost();
   const [session, setSession] = useState<LiveSession | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [previewSession, setPreviewSession] = useState<LiveSession | null>(() =>
-    localPreview ? liveAssistDemoSession('ai_handling') : null,
-  );
 
   useEffect(() => {
-    if (!authReady || !isTeam || notifyDemoActive || localPreview) return;
+    if (!authReady || !isTeam || notifyDemoActive) return;
     return subscribeLiveSession(setSession, (error) => {
       const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
       console.error('[live:read]', code, error);
       setLiveError('실시간 응대를 불러오지 못했어요.');
     });
-  }, [authReady, isTeam, localPreview, notifyDemoActive]);
+  }, [authReady, isTeam, notifyDemoActive]);
 
-  const sendPreviewCommand = useCallback(async (command: LiveCommandRequest) => {
-    const commandId = `preview-${Date.now()}`;
-    setPreviewSession((current) => (current ? pendingDemoSession(current, command, commandId) : current));
-    if (typeof window === 'undefined') return commandId;
-    await new Promise<void>((resolve) => {
-      window.setTimeout(() => {
-        setPreviewSession((current) =>
-          current ? completeDemoCommand(current, command, commandId, false) : current,
-        );
-        resolve();
-      }, command.type === 'say' ? 700 : 800);
-    });
-    return commandId;
-  }, []);
-
-  const liveSession = localPreview ? previewSession : notifyDemoActive ? demoSession : session;
+  const liveSession = notifyDemoActive ? demoSession : session;
   const visitId = liveSession ? visits.find((item) => item.sessionId === liveSession.id)?.id ?? null : null;
 
   const sendCommand = async (command: LiveCommandRequest) => {
-    if (localPreview) return sendPreviewCommand(command);
     if (notifyDemoActive) return sendDemoCommand(command);
     if (!liveSession) return;
     return sendLiveCommand(liveSession.id, command);
@@ -81,16 +60,16 @@ export default function MonitorScreen() {
 
       <View style={styles.video}>
         <DoorStream
-          allowAudio={!notifyDemoActive && !localPreview}
+          allowAudio={!notifyDemoActive}
           hideStatus
           large
           lockAspect="16:9"
           showFullscreen
-          testPattern={localPreview || notifyDemoActive}
+          testPattern={notifyDemoActive}
         />
       </View>
 
-      {authReady && !isTeam && !notifyDemoActive && !localPreview ? (
+      {authReady && !isTeam && !notifyDemoActive ? (
         <View style={styles.login}>
           <Text style={styles.note}>
             {authEmail ? '이 계정은 실시간 응대를 볼 수 없어요.' : '실시간 응대는 팀 계정으로 로그인한 뒤에 볼 수 있어요.'}
@@ -113,7 +92,7 @@ export default function MonitorScreen() {
 
       {liveSession ? (
         <View style={styles.assist}>
-          <LiveAssist onSend={sendCommand} preview={localPreview || notifyDemoActive} session={liveSession} visitId={visitId} />
+          <LiveAssist onSend={sendCommand} preview={notifyDemoActive} session={liveSession} visitId={visitId} />
         </View>
       ) : (
         <Text style={styles.empty}>지금은 진행 중인 응대가 없어요.</Text>
