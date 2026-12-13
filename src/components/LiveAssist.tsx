@@ -30,6 +30,7 @@ import {
   HINT_PRESET,
   NUGO_HANDLING,
   SEND_BUTTON,
+  SENDING_COPY,
   SWITCHING_COPY,
   TAB_CUSTOM,
   TAB_EDIT,
@@ -37,8 +38,10 @@ import {
   TAKEOVER_BUTTON,
   VISIT_LINK,
   liveSaySource,
+  phraseFlightPhase,
+  phraseSendBlocked,
   phraseStatusCopy,
-  shouldBlockPhraseResend,
+  type PhraseFlightPhase,
   type PhraseSendStatus,
 } from '@/lib/liveAssistCopy';
 import { speakerName } from '@/lib/speakers';
@@ -59,6 +62,12 @@ const tabHint: Record<Tab, string> = {
   custom: HINT_CUSTOM,
 };
 
+const CUSTOM_ITEM_ID = 'typed';
+
+function requestKey(tabId: Tab, itemId: string) {
+  return `${tabId}:${itemId}`;
+}
+
 export function LiveAssist({
   session,
   preview = false,
@@ -75,13 +84,26 @@ export function LiveAssist({
   const openVisit = onOpenVisit ?? (visitId ? () => router.push(`/visit/${visitId}`) : undefined);
   const phrases = useMemo(() => {
     const stored = readQuickPhrases();
-    return stored.length ? stored : [...DEFAULT_QUICK_PHRASES];
+    const source = stored.length ? stored : [...DEFAULT_QUICK_PHRASES];
+    return source.map((text, index) => ({ id: `phrase-${index}`, text }));
   }, []);
   const [tab, setTab] = useState<Tab>('preset');
   const [editDraft, setEditDraft] = useState('');
   const [editOriginal, setEditOriginal] = useState<string | null>(null);
+  const [editItemId, setEditItemId] = useState<string | null>(null);
   const [customDraft, setCustomDraft] = useState('');
-  const [flights, setFlights] = useState<Partial<Record<Tab, { text: string; at: number }>>>({});
+  const [flights, setFlights] = useState<Record<string, { commandId?: string; settled?: 'done' | 'failed' }>>({});
+  const editDraftRef = useRef('');
+  const customDraftRef = useRef('');
+  const gates = useRef<Record<string, { open: boolean }>>({});
+  const updateEditDraft = (value: string) => {
+    editDraftRef.current = value;
+    setEditDraft(value);
+  };
+  const updateCustomDraft = (value: string) => {
+    customDraftRef.current = value;
+    setCustomDraft(value);
+  };
   const [endError, setEndError] = useState(false);
   const replayKey = preview && session.phase === 'ai' ? session.id : '';
   const [replay, setReplay] = useState({ key: replayKey, tick: 0 });
@@ -159,36 +181,74 @@ export function LiveAssist({
     };
   }, []);
 
-  const flightCommand = (tabId: Tab) => {
-    const flight = flights[tabId];
-    if (!flight) return undefined;
-    return session.commands.slice(flight.at).find((item) => item.type === 'say' && item.text === flight.text);
+  const commandFor = (key: string) => {
+    const flight = flights[key];
+    if (!flight?.commandId) return undefined;
+    return session.commands.find((item) => item.type === 'say' && item.id === flight.commandId);
   };
-  const tabSending = (tabId: Tab) => {
-    const flight = flights[tabId];
-    if (!flight) return false;
-    const command = flightCommand(tabId);
-    return !command || command.status === 'pending';
+  const phaseFor = (tabId: Tab, itemId: string): PhraseFlightPhase => {
+    const key = requestKey(tabId, itemId);
+    return phraseFlightPhase(flights[key], commandFor(key)?.status);
   };
-  const presetSending = tabSending('preset') ? flights.preset?.text ?? null : null;
-  const editSending = tabSending('edit');
-  const customSending = tabSending('custom');
-  const editFailed = flightCommand('edit')?.status === 'failed';
-  const customFailed = flightCommand('custom')?.status === 'failed';
+  const presetSendingIds = phrases.flatMap((phrase) => (phraseSendBlocked(phaseFor('preset', phrase.id)) ? [phrase.id] : []));
+  const editPhase = editItemId ? phaseFor('edit', editItemId) : 'idle';
+  const customPhase = phaseFor('custom', CUSTOM_ITEM_ID);
+  const editSending = phraseSendBlocked(editPhase);
+  const customSending = phraseSendBlocked(customPhase);
+  const editFailed = editPhase === 'failed';
+  const customFailed = customPhase === 'failed';
 
-  const sendText = async (tabId: Tab, text: string, original: string | null) => {
+  useEffect(() => {
+    for (const [key, flight] of Object.entries(flights)) {
+      if (!flight.settled && !flight.commandId) continue;
+      const command = flight.commandId
+        ? session.commands.find((item) => item.type === 'say' && item.id === flight.commandId)
+        : undefined;
+      const phase = phraseFlightPhase(flight, command?.status);
+      if (!phraseSendBlocked(phase) && gates.current[key]) gates.current[key].open = true;
+    }
+    setFlights((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const [key, flight] of Object.entries(current)) {
+        if (flight.settled || !flight.commandId) continue;
+        const command = session.commands.find((item) => item.type === 'say' && item.id === flight.commandId);
+        if (!command || command.status === 'pending') continue;
+        next[key] = { ...flight, settled: command.status === 'failed' ? 'failed' : 'done' };
+        if (gates.current[key]) gates.current[key].open = true;
+        changed = true;
+      }
+      return changed ? next : current;
+    });
+  }, [flights, session.commands]);
+
+  const sendText = async (tabId: Tab, itemId: string, text: string, original: string | null) => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    if (shouldBlockPhraseResend(tabSending(tabId) ? 'sending' : 'idle')) return;
-    setFlights((current) => ({ ...current, [tabId]: { text: trimmed, at: session.commands.length } }));
-    try {
-      await onSend({ type: 'say', text: trimmed, textSource: liveSaySource(original, trimmed) });
-    } catch {
+    const key = requestKey(tabId, itemId);
+    const gate = gates.current[key];
+    if (gate && !gate.open) return;
+    const phase = phraseFlightPhase(flights[key], commandFor(key)?.status);
+    if (phraseSendBlocked(phase)) return;
+    gates.current[key] = { open: false };
+    setFlights((current) => ({ ...current, [key]: {} }));
+    const release = () => {
+      if (gates.current[key]) gates.current[key].open = true;
       setFlights((current) => {
         const next = { ...current };
-        delete next[tabId];
+        delete next[key];
         return next;
       });
+    };
+    try {
+      const commandId = await onSend({ type: 'say', text: trimmed, textSource: liveSaySource(original, trimmed) });
+      if (typeof commandId !== 'string' || !commandId) {
+        release();
+        return;
+      }
+      setFlights((current) => ({ ...current, [key]: { commandId } }));
+    } catch {
+      release();
     }
   };
 
@@ -415,15 +475,16 @@ export function LiveAssist({
                 <PhraseGrid
                   onPress={(phrase) => {
                     if (tab === 'preset') {
-                      void sendText('preset', phrase, phrase);
+                      void sendText('preset', phrase.id, phrase.text, phrase.text);
                       return;
                     }
-                    setEditDraft(phrase);
-                    setEditOriginal(phrase);
+                    updateEditDraft(phrase.text);
+                    setEditOriginal(phrase.text);
+                    setEditItemId(phrase.id);
                   }}
                   phrases={phrases}
-                  selectedText={tab === 'edit' ? editOriginal : null}
-                  sendingText={tab === 'preset' ? presetSending : null}
+                  selectedId={tab === 'edit' ? editItemId : null}
+                  sendingIds={tab === 'preset' ? presetSendingIds : []}
                 />
               </View>
             </ScrollView>
@@ -442,19 +503,22 @@ export function LiveAssist({
                 <>
                   <ClearableInput
                     accessibilityLabel="수정할 문구"
-                    onChangeText={setEditDraft}
-                    onClear={() => setEditDraft('')}
+                    onChangeText={updateEditDraft}
+                    onClear={() => updateEditDraft('')}
                     placeholder="문구를 고친 뒤 보내기"
                     value={editDraft}
                   />
                   <Pressable
                     accessibilityRole="button"
-                    disabled={!editDraft.trim() || editSending}
-                    onPress={() => void sendText('edit', editDraft, editOriginal)}
-                    style={({ pressed }) => [styles.send, (!editDraft.trim() || editSending) && styles.disabled, pressed && styles.pressShrink]}>
-                    <Text style={styles.sendText}>{SEND_BUTTON}</Text>
+                    disabled={!editDraft.trim() || !editItemId || editSending}
+                    onPress={() => {
+                      if (!editItemId) return;
+                      void sendText('edit', editItemId, editDraftRef.current, editOriginal);
+                    }}
+                    style={({ pressed }) => [styles.send, (!editDraft.trim() || !editItemId || editSending) && styles.disabled, pressed && styles.pressShrink]}>
+                    <Text style={styles.sendText}>{editSending ? SENDING_COPY : SEND_BUTTON}</Text>
                   </Pressable>
-                  {phraseStatusCopy(editStatus) ? <Text style={styles.status}>{phraseStatusCopy(editStatus)}</Text> : null}
+                  {editStatus === 'failed' ? <Text style={styles.status}>{phraseStatusCopy('failed')}</Text> : null}
                 </>
               ) : null}
             </Animated.View>
@@ -464,19 +528,19 @@ export function LiveAssist({
             <View style={styles.editorDock}>
               <ClearableInput
                 accessibilityLabel="직접 입력"
-                onChangeText={setCustomDraft}
-                onClear={() => setCustomDraft('')}
+                onChangeText={updateCustomDraft}
+                onClear={() => updateCustomDraft('')}
                 placeholder="직접 입력"
                 value={customDraft}
               />
               <Pressable
                 accessibilityRole="button"
                 disabled={!customDraft.trim() || customSending}
-                onPress={() => void sendText('custom', customDraft, null)}
+                onPress={() => void sendText('custom', CUSTOM_ITEM_ID, customDraftRef.current, null)}
                 style={({ pressed }) => [styles.send, (!customDraft.trim() || customSending) && styles.disabled, pressed && styles.pressShrink]}>
-                <Text style={styles.sendText}>{SEND_BUTTON}</Text>
+                <Text style={styles.sendText}>{customSending ? SENDING_COPY : SEND_BUTTON}</Text>
               </Pressable>
-              {phraseStatusCopy(customStatus) ? <Text style={styles.status}>{phraseStatusCopy(customStatus)}</Text> : null}
+              {customStatus === 'failed' ? <Text style={styles.status}>{phraseStatusCopy('failed')}</Text> : null}
             </View>
           ) : null}
 

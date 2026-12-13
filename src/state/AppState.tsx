@@ -93,7 +93,6 @@ interface AppStateValue {
   closeVisit: () => void;
   dismissBanner: (id?: string) => void;
   resolveBannerClick: (banner: AppBanner) => Promise<ClickResolution>;
-  previewDeliveryBanner: () => void;
   simulateRegisteredMail: (isHome: boolean) => Promise<Visit>;
   enableNotifyDemo: () => void;
   notifyDemoActive: boolean;
@@ -672,9 +671,6 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       closeVisit: () => setOpenedEntry(null),
       dismissBanner,
       resolveBannerClick,
-      previewDeliveryBanner: () => {
-        showBanner(considerDeliveryCandidate({ memory: notifyMemory, eventId: `preview:${Date.now()}` }));
-      },
       enableNotifyDemo,
       notifyDemoActive,
       simulateRegisteredMail: async (isHome) => {

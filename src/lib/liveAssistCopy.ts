@@ -30,6 +30,23 @@ export function shouldBlockPhraseResend(status: PhraseSendStatus) {
   return status === 'sending';
 }
 
+export type PhraseFlightPhase = 'idle' | 'waiting' | 'pending' | 'done' | 'failed';
+
+export function phraseFlightPhase(
+  flight: { commandId?: string; settled?: 'done' | 'failed' } | undefined,
+  commandStatus: 'pending' | 'done' | 'failed' | undefined,
+): PhraseFlightPhase {
+  if (!flight) return 'idle';
+  if (flight.settled) return flight.settled;
+  if (!flight.commandId || !commandStatus) return 'waiting';
+  if (commandStatus === 'pending') return 'pending';
+  return commandStatus;
+}
+
+export function phraseSendBlocked(phase: PhraseFlightPhase) {
+  return phase === 'waiting' || phase === 'pending';
+}
+
 export function phraseStatusCopy(status: PhraseSendStatus) {
   if (status === 'sending') return SENDING_COPY;
   if (status === 'failed') return SEND_FAIL_COPY;

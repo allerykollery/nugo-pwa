@@ -9,29 +9,31 @@ export const DELIVERY_CANDIDATE_TITLE = '현관 앞에 새 물체가 감지됐�
 export const DELIVERY_CANDIDATE_BODY = '눌러서 문 앞 사진을 확인하세요.';
 
 export const DIRECT_TITLES: Record<VisitType, string> = {
-  delivery: '택배 방문이 있어요',
+  delivery: '택배',
   delivery_food: '음식 배달이 왔어요',
-  guest: '일반 방문자가 찾아왔어요',
-  registered_mail: '등기 방문이 있어요',
-  inspection: '점검 방문이 있어요',
-  repair: '수리 및 설치 방문이 있어요',
-  unconfirmed: '방문 목적을 확인해 주세요',
+  guest: '일반 방문',
+  registered_mail: '등기 우편',
+  inspection: '점검',
+  installation: '설치',
+  repair: '수리',
+  unconfirmed: '유형 확인 필요',
   unknown: '방문 목적을 확인해 주세요',
 };
 
 export function directResponseTitle(type: VisitType | null | undefined) {
-  if (!type || type === 'unconfirmed' || type === 'unknown') return DIRECT_TITLES.unconfirmed;
+  if (!type || type === 'unconfirmed') return DIRECT_TITLES.unconfirmed;
   return DIRECT_TITLES[type];
 }
 
 export const VISIT_END_TITLES: Record<VisitType, string> = {
-  delivery: '택배가 도착했어요',
+  delivery: '택배',
   delivery_food: '음식 배달이 왔어요',
-  guest: '방문자가 다녀갔어요',
-  registered_mail: '등기 방문이 있었어요',
-  inspection: '점검 방문이 있었어요',
-  repair: '수리 및 설치 방문이 있었어요',
-  unconfirmed: '방문 유형을 확인해 주세요',
+  guest: '일반 방문',
+  registered_mail: '등기 우편',
+  inspection: '점검',
+  installation: '설치',
+  repair: '수리',
+  unconfirmed: '유형 확인 필요',
   unknown: '방문 유형을 확인해 주세요',
 };
 

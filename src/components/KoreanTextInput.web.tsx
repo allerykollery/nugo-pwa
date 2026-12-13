@@ -25,7 +25,6 @@ export function KoreanTextInput({
   useEffect(() => {
     const node = ref.current;
     if (!node || composing.current || node.value === value) return;
-    if (focused.current && value !== '') return;
     node.value = value;
   }, [value]);
 

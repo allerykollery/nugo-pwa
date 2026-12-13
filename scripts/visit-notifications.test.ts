@@ -201,20 +201,27 @@ assert(
 );
 
 const parcel = considerVisitEnd({ memory: memory(), visitId: 'parcel-1', type: 'delivery' });
-assert(parcel?.title === '택배가 도착했어요', 'confirmed parcel popup');
+assert(parcel?.title === '택배', 'confirmed parcel popup');
 assert(parcel?.title === VISIT_END_TITLES.delivery, 'parcel uses history type mapping');
 
 assert(considerVisitEnd({ memory: memory(), visitId: 'food-1', type: 'delivery_food' })?.title === '음식 배달이 왔어요', 'food');
-assert(considerVisitEnd({ memory: memory(), visitId: 'guest-1', type: 'guest' })?.title === '방문자가 다녀갔어요', 'guest');
-assert(considerVisitEnd({ memory: memory(), visitId: 'mail-1', type: 'registered_mail' })?.title === '등기 방문이 있었어요', 'mail');
-assert(considerVisitEnd({ memory: memory(), visitId: 'insp-1', type: 'inspection' })?.title === '점검 방문이 있었어요', 'inspection');
-assert(considerVisitEnd({ memory: memory(), visitId: 'repair-1', type: 'repair' })?.title === '수리 및 설치 방문이 있었어요', 'repair');
-assert(considerVisitEnd({ memory: memory(), visitId: 'unc-1', type: 'unconfirmed' })?.title === '방문 유형을 확인해 주세요', 'unconfirmed');
+assert(considerVisitEnd({ memory: memory(), visitId: 'guest-1', type: 'guest' })?.title === '일반 방문', 'guest');
+assert(considerVisitEnd({ memory: memory(), visitId: 'mail-1', type: 'registered_mail' })?.title === '등기 우편', 'mail');
+assert(considerVisitEnd({ memory: memory(), visitId: 'insp-1', type: 'inspection' })?.title === '점검', 'inspection');
+assert(considerVisitEnd({ memory: memory(), visitId: 'install-1', type: 'installation' })?.title === '설치', 'installation');
+assert(considerVisitEnd({ memory: memory(), visitId: 'repair-1', type: 'repair' })?.title === '수리', 'repair');
+assert(considerVisitEnd({ memory: memory(), visitId: 'unc-1', type: 'unconfirmed' })?.title === '유형 확인 필요', 'unconfirmed');
+assert(considerVisitEnd({ memory: memory(), visitId: 'unknown-1', type: 'unknown' })?.title === '방문 유형을 확인해 주세요', 'unknown end title stays');
 
-assert(visitTitles.delivery === '택배 방문', 'history card parcel label');
-assert(visitTitles.repair === '수리 및 설치 방문', 'history card repair label');
-assert(visitTitles.inspection === '점검 방문', 'history card inspection label');
+assert(visitTitles.delivery === '택배', 'history card parcel label');
+assert(visitTitles.installation === '설치', 'history card installation label');
+assert(visitTitles.repair === '수리', 'history card repair label');
+assert(visitTitles.inspection === '점검', 'history card inspection label');
+assert(visitTitles.registered_mail === '등기 우편', 'history card mail label');
+assert(visitTitles.guest === '일반 방문', 'history card guest label');
 assert(visitTitles.unconfirmed === '유형 확인 필요', 'history card unconfirmed label');
+assert(visitTitles.delivery_food === '음식 배달', 'history card food label stays');
+assert(visitTitles.unknown === '이상 상황', 'history card unknown label stays');
 
 const candidate = considerDeliveryCandidate({ memory: memory(), eventId: 'obj-1' });
 assert(candidate?.title === DELIVERY_CANDIDATE_TITLE, 'possible_new_object title');
@@ -239,7 +246,7 @@ assert(considerDirectResponse({
   inProgress: true,
   nugoRequestedDirect: true,
   visitType: 'delivery',
-})?.title === '택배 방문이 있어요', 'parcel live type');
+})?.title === '택배', 'parcel live type');
 const food = memory();
 considerDoorbell(food, 's-food');
 assert(considerDirectResponse({
@@ -259,7 +266,7 @@ assert(considerDirectResponse({
   inProgress: true,
   nugoRequestedDirect: true,
   visitType: 'guest',
-})?.title === '일반 방문자가 찾아왔어요', 'guest live type');
+})?.title === '일반 방문', 'guest live type');
 const mail = memory();
 considerDoorbell(mail, 's-mail');
 assert(considerDirectResponse({
@@ -269,7 +276,7 @@ assert(considerDirectResponse({
   inProgress: true,
   nugoRequestedDirect: true,
   visitType: 'registered_mail',
-})?.title === '등기 방문이 있어요', 'mail live type');
+})?.title === '등기 우편', 'mail live type');
 const insp = memory();
 considerDoorbell(insp, 's-insp');
 assert(considerDirectResponse({
@@ -279,7 +286,7 @@ assert(considerDirectResponse({
   inProgress: true,
   nugoRequestedDirect: true,
   visitType: 'inspection',
-})?.title === '점검 방문이 있어요', 'inspection live type');
+})?.title === '점검', 'inspection live type');
 const repair = memory();
 considerDoorbell(repair, 's-repair');
 assert(considerDirectResponse({
@@ -289,9 +296,11 @@ assert(considerDirectResponse({
   inProgress: true,
   nugoRequestedDirect: true,
   visitType: 'repair',
-})?.title === '수리 및 설치 방문이 있어요', 'repair live type');
-assert(directResponseTitle(null) === '방문 목적을 확인해 주세요', 'empty type');
-assert(directResponseTitle('unconfirmed') === '방문 목적을 확인해 주세요', 'unconfirmed type');
+})?.title === '수리', 'repair live type');
+assert(directResponseTitle('installation') === '설치', 'installation live type');
+assert(directResponseTitle(null) === '유형 확인 필요', 'empty type');
+assert(directResponseTitle('unconfirmed') === '유형 확인 필요', 'unconfirmed type');
+assert(directResponseTitle('unknown') === '방문 목적을 확인해 주세요', 'unknown direct title stays');
 assert(DIRECT_BODY === '직접 응대가 필요해요. 눌러서 연결하세요.', 'direct body copy');
 
 const skipped = memory();
@@ -348,8 +357,18 @@ assert(directClickEnded.action === 'visit', 'direct click after end opens record
 
 const mappedParcel = mapVisitDocument('p1', { type: 'parcel', createdAt });
 assert(mappedParcel?.type === 'delivery', 'parcel maps like history cards');
-const mappedRepair = mapVisitDocument('r1', { type: 'installation', createdAt });
-assert(mappedRepair?.type === 'repair', 'installation maps to repair');
+const mappedInstall = mapVisitDocument('r1', { type: 'installation', createdAt });
+assert(mappedInstall?.type === 'installation', 'installation stays installation');
+assert(visitTitles[mappedInstall!.type] === '설치', 'installation card label');
+const mappedRepairOnly = mapVisitDocument('r2', { type: 'repair', createdAt });
+assert(mappedRepairOnly?.type === 'repair', 'repair stays repair');
+const mappedCombined = mapVisitDocument('r3', { type: 'repair_and_installation', createdAt });
+assert(mappedCombined?.type === 'unconfirmed', 'repair_and_installation without a purpose stays unconfirmed');
+assert(visitTitles[mappedCombined!.type] === '유형 확인 필요', 'combined card label');
+const mappedFood = mapVisitDocument('food', { type: 'food_delivery', createdAt });
+assert(mappedFood?.type === 'delivery_food' && visitTitles[mappedFood.type] === '음식 배달', 'food display stays');
+const mappedUnknown = mapVisitDocument('odd', { type: 'unknown', createdAt });
+assert(mappedUnknown?.type === 'unknown' && visitTitles[mappedUnknown.type] === '이상 상황', 'unknown display stays');
 const mappedSession = mapVisitDocument('v-s', { type: 'guest', sessionId: 's_abc', createdAt });
 assert(mappedSession?.sessionId === 's_abc', 'sessionId preserved');
 assert(findVisitIdBySession([mappedSession!], 's_abc') === 'v-s', 'find by session');

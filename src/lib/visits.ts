@@ -2,12 +2,13 @@ import { seoulHm, seoulToday, seoulYmd } from '@/lib/seoulTime';
 import type { Visit, VisitType } from '@/types/domain';
 
 export const visitTitles: Record<VisitType, string> = {
-  registered_mail: '등기 방문',
-  delivery: '택배 방문',
+  registered_mail: '등기 우편',
+  delivery: '택배',
   delivery_food: '음식 배달',
   guest: '일반 방문',
-  inspection: '점검 방문',
-  repair: '수리 및 설치 방문',
+  inspection: '점검',
+  installation: '설치',
+  repair: '수리',
   unconfirmed: '유형 확인 필요',
   unknown: '이상 상황',
 };
@@ -18,6 +19,7 @@ export const visitEmoji: Record<VisitType, string> = {
   delivery_food: '🍱',
   guest: '👋',
   inspection: '🔧',
+  installation: '🔧',
   repair: '🔧',
   unconfirmed: '❔',
   unknown: '🚨',
