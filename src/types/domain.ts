@@ -4,6 +4,7 @@ export type VisitType =
   | 'delivery_food'
   | 'guest'
   | 'inspection'
+  | 'installation'
   | 'repair'
   | 'unconfirmed'
   | 'unknown';

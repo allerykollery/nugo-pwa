@@ -3,36 +3,38 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { fontFamily, palette } from '@/constants/design';
 import { phraseStatusCopy, type PhraseSendStatus } from '@/lib/liveAssistCopy';
 
+export type PhraseItem = { id: string; text: string };
+
 export function PhraseGrid({
   phrases,
-  sendingText,
-  selectedText,
+  sendingIds,
+  selectedId,
   onPress,
 }: {
-  phrases: string[];
-  sendingText?: string | null;
-  selectedText?: string | null;
-  onPress: (phrase: string) => void;
+  phrases: PhraseItem[];
+  sendingIds?: readonly string[];
+  selectedId?: string | null;
+  onPress: (phrase: PhraseItem) => void;
 }) {
   return (
     <>
       {phrases.map((phrase) => {
-        const status: PhraseSendStatus = sendingText === phrase ? 'sending' : 'idle';
+        const status: PhraseSendStatus = sendingIds?.includes(phrase.id) ? 'sending' : 'idle';
         const statusCopy = phraseStatusCopy(status);
         return (
           <Pressable
             accessibilityHint={statusCopy ?? undefined}
             accessibilityRole="button"
             disabled={status === 'sending'}
-            key={phrase}
+            key={phrase.id}
             onPress={() => onPress(phrase)}
             style={({ pressed }) => [
               styles.button,
-              selectedText === phrase && styles.selected,
+              selectedId === phrase.id && styles.selected,
               pressed && styles.pressed,
               status === 'sending' && styles.busy,
             ]}>
-            <Text style={styles.phrase}>{phrase}</Text>
+            <Text style={styles.phrase}>{phrase.text}</Text>
             {statusCopy ? <Text style={styles.status}>{statusCopy}</Text> : null}
           </Pressable>
         );

@@ -14,6 +14,8 @@ import {
   SENT_COPY,
   SWITCHING_COPY,
   liveSaySource,
+  phraseFlightPhase,
+  phraseSendBlocked,
   phraseStatusCopy,
   shouldBlockPhraseResend,
 } from '../src/lib/liveAssistCopy';
@@ -62,7 +64,7 @@ const inspection = mapVisitDocument('inspect', {
   createdAt,
 });
 assert(inspection?.type === 'inspection', 'inspection type');
-assert(visitTitles[inspection!.type] === '점검 방문', 'inspection label');
+assert(visitTitles[inspection!.type] === '점검', 'inspection label');
 assert(inspection?.media.uri === null, 'null photo');
 assert(inspection?.userWasHome === false, 'away');
 assert(inspection?.media.durationSeconds === 12, 'duration');
@@ -150,6 +152,15 @@ assert(liveSaySource(null, '직접 입력') === 'custom', 'typed custom path');
 assert(shouldBlockPhraseResend('sending') === true, 'block while sending');
 assert(shouldBlockPhraseResend('done') === false, 'allow resend after success');
 assert(shouldBlockPhraseResend('failed') === false, 'retry after failure');
+assert(phraseSendBlocked(phraseFlightPhase({ commandId: 'edit-1' }, 'pending')) === true, 'edited phrase stays sending while pending');
+assert(phraseSendBlocked(phraseFlightPhase({ commandId: 'edit-1' }, 'done')) === false, 'done releases the same base phrase');
+assert(
+  phraseSendBlocked(phraseFlightPhase({ commandId: 'edit-1', settled: 'done' }, undefined)) === false,
+  'settled edit can be changed and sent again',
+);
+assert(phraseSendBlocked(phraseFlightPhase({ commandId: 'edit-1' }, 'failed')) === false, 'failed edit can be sent again');
+assert(phraseSendBlocked(phraseFlightPhase({}, undefined)) === true, 'missing command id stays sending');
+assert(phraseSendBlocked(phraseFlightPhase(undefined, undefined)) === false, 'no flight does not block');
 assert(phraseStatusCopy('sending') === SENDING_COPY, 'sending copy under cards');
 assert(phraseStatusCopy('done') === null, 'no sent copy under cards');
 assert(speakerName('visitor') === SPEAKER_VISITOR, 'visitor label');
@@ -161,7 +172,74 @@ assert(mapSpeakingRole({ turn: true }) === null, 'ignore non-role turn');
 assert(mapSpeakingRole({}) === null, 'missing speaking');
 assert(mapVisitType('parcel') === 'delivery', 'live type parcel');
 assert(mapVisitType('food_delivery') === 'delivery_food', 'live type food');
+assert(visitTitles.delivery_food === '음식 배달', 'food label stays');
 assert(mapVisitType('general') === 'guest', 'live type general');
+assert(mapVisitType('installation') === 'installation', 'installation is separate from repair');
+assert(mapVisitType('repair') === 'repair', 'repair stays repair');
+assert(mapVisitType('repair_and_installation') === 'unconfirmed', 'event value alone is not a final install or repair');
+assert(visitTitles.installation === '설치', 'installation label');
+assert(visitTitles.repair === '수리', 'repair label');
+assert(visitTitles[mapVisitType('repair_and_installation')] === '유형 확인 필요', 'event value without conversation stays unconfirmed');
+
+const installPurpose = mapVisitDocument('install-purpose', {
+  type: 'repair_and_installation',
+  purposeText: '에어컨을 새로 설치하러 왔습니다',
+  createdAt,
+});
+assert(installPurpose?.type === 'installation', 'installation purpose');
+assert(visitTitles[installPurpose!.type] === '설치', 'installation purpose label');
+const installWork = mapVisitDocument('install-work', {
+  type: 'repair_and_installation',
+  transcript: [
+    { role: 'visitor', text: '에어컨 설치 작업을 진행하러 왔습니다' },
+    { role: 'nugo', text: '설치 목적으로 확인했습니다' },
+  ],
+  createdAt,
+});
+assert(installWork?.type === 'installation', 'installation work in the conversation');
+const inspectPurpose = mapVisitDocument('inspect-purpose', {
+  type: 'repair_and_installation',
+  purposeText: '보일러 정기 점검을 하러 왔습니다',
+  createdAt,
+});
+assert(inspectPurpose?.type === 'inspection', 'inspection purpose');
+assert(visitTitles[inspectPurpose!.type] === '점검', 'inspection purpose label');
+const inspectCheck = mapVisitDocument('inspect-check', {
+  type: 'unclassified',
+  purposeText: '보일러 상태를 확인하러 왔습니다',
+  createdAt,
+});
+assert(inspectCheck?.type === 'inspection', 'status check is inspection');
+const repairPurpose = mapVisitDocument('repair-purpose', {
+  type: 'guest',
+  summary: '고장 난 보일러를 수리하러 왔습니다',
+  createdAt,
+});
+assert(repairPurpose?.type === 'repair', 'repair purpose is not a general visit');
+assert(visitTitles[repairPurpose!.type] === '수리', 'repair purpose label');
+const repairPipe = mapVisitDocument('repair-pipe', {
+  type: 'repair_and_installation',
+  transcript: [{ speaker: 'visitor', text: '수도관이 고장 나서 수리하러 왔습니다' }],
+  result: '수리 접수로 안내했습니다',
+  createdAt,
+});
+assert(repairPipe?.type === 'repair', 'repair conversation');
+const unclearPurpose = mapVisitDocument('unclear-purpose', {
+  type: 'repair_and_installation',
+  purposeText: '기사입니다',
+  createdAt,
+});
+assert(unclearPurpose?.type === 'unconfirmed', 'unclear purpose');
+assert(visitTitles[unclearPurpose!.type] === '유형 확인 필요', 'unclear purpose label');
+const mixedPurpose = mapVisitDocument('mixed-purpose', {
+  type: 'installation',
+  purposeText: '설치도 하고 수리도 합니다',
+  createdAt,
+});
+assert(mixedPurpose?.type === 'unconfirmed', 'installation and repair are not merged');
+assert(mapVisitType('unclassified') === 'unconfirmed', 'unclassified label type');
+assert(mapVisitType('unknown') === 'unknown', 'unknown stays unknown');
+assert(visitTitles.unknown === '이상 상황', 'unknown label stays');
 assert(mapVisitType('') === 'unknown', 'empty type');
 assert(mapVisitType(undefined) === 'unknown', 'missing type');
 assert(
@@ -200,7 +278,7 @@ const visit = mapVisitDocument('godOufaHciv387Fgy2uT', {
   homeStatus: 'home',
 });
 assert(visit?.type === 'inspection', 'sample inspection');
-assert(visitTitles[visit!.type] === '점검 방문', 'sample label');
+assert(visitTitles[visit!.type] === '점검', 'sample label');
 assert(visit?.visitorTranscript === '도시가스 안전점검 나왔습니다', 'sample visitor');
 assert(visit?.aiResponse === '누구세요?\n아, 잠시만 기다려 주세요.', 'sample nugo speech');
 assert(visit?.userWasHome === true, 'sample home');

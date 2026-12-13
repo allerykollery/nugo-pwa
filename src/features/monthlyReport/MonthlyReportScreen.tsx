@@ -69,7 +69,8 @@ export function MonthlyReportScreen() {
   const reportData = getMonthlyReport(monthId);
   const report = reportData && reportData.totalVisits > 0 ? reportData : null;
   const monthOption = reportMonthOptions.find((option) => option.id === monthId);
-  const animationKey = monthId;
+  const entryInstance = Array.isArray(params.instance) ? (params.instance[0] ?? '') : (params.instance ?? '');
+  const animationKey = `${entryInstance}:${monthId}`;
 
   const requestMotionCheck = useCallback(() => {
     for (const check of motionChecks.current) check();
@@ -160,9 +161,6 @@ export function MonthlyReportScreen() {
             ref={scrollRef}
             scrollEventThrottle={32}
             showsVerticalScrollIndicator={false}>
-          <View style={styles.samplePill}>
-            <Text style={styles.samplePillText}>예시 데이터</Text>
-          </View>
           {report ? (
             <View key={animationKey}>
               <VisitSection data={report} reduced={reduced} />
@@ -412,10 +410,14 @@ function PatternSection({
       </View>
       <View style={styles.whiteSection}>
         <Text style={styles.sectionTitle}>언제 많이 찾아왔을까?</Text>
-        <View style={styles.patternCard}>
-          <Text style={styles.patternLabel}>방문이 가장 많은 요일</Text>
-          <Text style={[styles.patternValue, styles.tealText]}>{data.busiestWeekday}</Text>
-        </View>
+        <MotionInView reduced={reduced}>
+          {(active) => (
+            <Reveal active={active} reduced={reduced} style={styles.patternCard}>
+              <Text style={styles.patternLabel}>방문이 가장 많은 요일</Text>
+              <Text style={[styles.patternValue, styles.tealText]}>{data.busiestWeekday}</Text>
+            </Reveal>
+          )}
+        </MotionInView>
         <View style={[styles.patternCard, styles.patternCardLavender]}>
           <Text style={styles.patternLabel}>방문이 가장 많은 시간대</Text>
           <Text style={[styles.patternValue, styles.tealText]}>{data.busiestTime}</Text>
@@ -708,16 +710,6 @@ const styles = StyleSheet.create({
   monthOptionTextSelected: { color: '#5B2A91', fontWeight: '800' },
   scrollViewport: { flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: '#FFFDFC' },
   reportContent: { flexGrow: 1, backgroundColor: '#FFFDFC', paddingBottom: 28 },
-  samplePill: {
-    alignSelf: 'flex-start',
-    marginLeft: 24,
-    marginVertical: 12,
-    borderRadius: 999,
-    backgroundColor: '#F0EEF6',
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-  },
-  samplePillText: { color: '#716B7D', fontFamily, fontSize: 11, fontWeight: '700' },
   hero: { position: 'relative', overflow: 'hidden', paddingHorizontal: 24, paddingTop: 32, paddingBottom: 54 },
   heroFlat: { paddingBottom: 38 },
   lavenderHero: { backgroundColor: '#E4D2FA' },

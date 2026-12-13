@@ -33,7 +33,6 @@ export default function SettingsScreen() {
     updateFamilyMember,
     removeFamilyMember,
     settingsError,
-    previewDeliveryBanner,
     voiceGender,
     voiceReady,
     voiceError,
@@ -216,21 +215,6 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
-      <Card style={styles.card}>
-        <Text style={styles.label}>팀 계정</Text>
-        <Text style={styles.helper}>{authEmail}</Text>
-        {logoutError ? <Text style={styles.saveError}>{logoutError}</Text> : null}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            setLogoutError(null);
-            void signOutForTeam().catch(() => setLogoutError('로그아웃하지 못했어요.'));
-          }}
-          style={({ pressed }) => [styles.previewButton, pressed && styles.pressed]}>
-          <Text style={styles.previewText}>로그아웃</Text>
-        </Pressable>
-      </Card>
-
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: '/report', params: { from: 'settings', instance: String(Date.now()) } })}
@@ -243,13 +227,17 @@ export default function SettingsScreen() {
       </Pressable>
 
       <Card style={styles.card}>
-        <Text style={styles.label}>방문 알림</Text>
-        <Text style={styles.helper}>택배 감지 알림이 화면에 어떻게 나타나는지 미리 볼 수 있어요. Firebase에는 기록되지 않아요.</Text>
+        <Text style={styles.label}>팀 계정</Text>
+        <Text style={styles.helper}>{authEmail}</Text>
+        {logoutError ? <Text style={styles.saveError}>{logoutError}</Text> : null}
         <Pressable
           accessibilityRole="button"
-          onPress={previewDeliveryBanner}
+          onPress={() => {
+            setLogoutError(null);
+            void signOutForTeam().catch(() => setLogoutError('로그아웃하지 못했어요.'));
+          }}
           style={({ pressed }) => [styles.previewButton, pressed && styles.pressed]}>
-          <Text style={styles.previewText}>알림 미리보기</Text>
+          <Text style={styles.previewText}>로그아웃</Text>
         </Pressable>
       </Card>
     </Screen>

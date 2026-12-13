@@ -29,6 +29,7 @@ const visitIcons: Record<Visit['type'], IconName> = {
   delivery_food: 'food',
   guest: 'guest',
   inspection: 'inspection',
+  installation: 'repair',
   repair: 'repair',
   unconfirmed: 'question',
   unknown: 'alert',
