@@ -120,20 +120,20 @@ await testEnv.withSecurityRulesDisabled(async (context) => {
   const db = context.firestore();
   await setDoc(doc(db, 'live/current'), { sessionId: 's1' });
   await setDoc(doc(db, 'sessions/s1'), { status: 'ai_handling', sessionId: 's1' });
-  await setDoc(doc(db, 'sessions/s1/messages/0002'), { seq: 2, speaker: 'visitor', text: '도시가스 안전점검 나왔습니다' });
+  await setDoc(doc(db, 'sessions/s1/messages/0002'), { seq: 2, speaker: 'visitor', text: '가짜 방문 목적입니다' });
   await setDoc(doc(db, 'sessions/awaiting'), { status: 'awaiting_user', sessionId: 'awaiting' });
   await setDoc(doc(db, 'sessions/handling'), { status: 'user_handling', sessionId: 'handling' });
-  await setDoc(doc(db, 'sessions/s_20261202_233237_y5b5'), { status: 'ended', sessionId: 's_20261202_233237_y5b5', endReason: 'user_ended' });
-  await setDoc(doc(db, 'sessions/handling/commands/bd65a1a9-8c0c-4c97-9c2e-73473ad978b7'), {
+  await setDoc(doc(db, 'sessions/s_fake_ended_0001'), { status: 'ended', sessionId: 's_fake_ended_0001', endReason: 'user_ended' });
+  await setDoc(doc(db, 'sessions/handling/commands/fake-command-0001'), {
     type: 'say',
-    text: '잠시만요',
+    text: '테스트 응답입니다',
     textSource: 'preset',
     endAfter: false,
     status: 'done',
     error: null,
     errorCode: null,
-    createdAt: Timestamp.fromDate(new Date('2026-12-02T14:33:17.647Z')),
-    processedAt: Timestamp.fromDate(new Date('2026-12-02T14:33:20.555Z')),
+    createdAt: Timestamp.fromDate(new Date('2026-01-15T03:00:00.000Z')),
+    processedAt: Timestamp.fromDate(new Date('2026-01-15T03:00:03.000Z')),
   });
 });
 await check('guest reads live', getDoc(doc(guest(), 'live/current')), true);
@@ -149,7 +149,7 @@ await check('team reads message', getDoc(doc(team(), 'sessions/s1/messages/0002'
 await check('friend reads message', getDoc(doc(friend(), 'sessions/s1/messages/0002')), false);
 await check('other reads message', getDoc(doc(other(), 'sessions/s1/messages/0002')), true);
 await check('team writes message', setDoc(doc(team(), 'sessions/s1/messages/0005'), { seq: 5, speaker: 'user', text: '잠시만요' }), true);
-await check('team reads pi command result', getDoc(doc(team(), 'sessions/handling/commands/bd65a1a9-8c0c-4c97-9c2e-73473ad978b7')), false);
+await check('team reads pi command result', getDoc(doc(team(), 'sessions/handling/commands/fake-command-0001')), false);
 
 await setCurrent('s1');
 await check('team creates takeover during ai_handling', setDoc(doc(team(), 'sessions/s1/commands/take-ai'), takeover()), false);
@@ -177,7 +177,7 @@ await check('team rejects say with error', setDoc(doc(team(), 'sessions/handling
 await check('team rejects ending say', setDoc(doc(team(), 'sessions/handling/commands/ending'), { ...sayPreset(), endAfter: true }), true);
 await check('team rejects takeover while handling', setDoc(doc(team(), 'sessions/handling/commands/take-again'), takeover()), true);
 await check('team rejects command for previous ai session', setDoc(doc(team(), 'sessions/s1/commands/take-stale'), takeover()), true);
-await check('team rejects command for ended session', setDoc(doc(team(), 'sessions/s_20261202_233237_y5b5/commands/say-ended'), sayPreset()), true);
+await check('team rejects command for ended session', setDoc(doc(team(), 'sessions/s_fake_ended_0001/commands/say-ended'), sayPreset()), true);
 await check('team updates command result', setDoc(doc(team(), 'sessions/handling/commands/say-preset'), { status: 'done', processedAt: serverTimestamp() }, { merge: true }), true);
 
 await setCurrent('s_next');

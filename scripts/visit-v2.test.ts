@@ -110,25 +110,25 @@ assert(unclear?.status === 'action_required', 'unclear status');
 assert(unclear?.riskLevel !== 'threat', 'unclear is not threat');
 
 const piMessages = [
-  mapLiveMessage('0001', { text: '누구세요?', seq: 1, speaker: 'nugo', source: 'tts_fixed' }),
-  mapLiveMessage('0002', { text: '도시가스 안전점검 나왔습니다', seq: 2, speaker: 'visitor', source: 'stt' }),
-  mapLiveMessage('0003', { text: '아, 잠시만 기다려 주세요.', seq: 3, speaker: 'nugo', source: 'tts_fixed' }),
-  mapLiveMessage('0004', { text: '네 기다릴게요', seq: 4, speaker: 'visitor', source: 'stt' }),
-  mapLiveMessage('0005', { text: '잠시만요', seq: 5, speaker: 'user', source: 'user_preset', commandId: 'bd65a1a9-8c0c-4c97-9c2e-73473ad978b7' }),
+  mapLiveMessage('0001', { text: '테스트 안내입니다', seq: 1, speaker: 'nugo', source: 'tts_fixed' }),
+  mapLiveMessage('0002', { text: '가짜 방문 목적입니다', seq: 2, speaker: 'visitor', source: 'stt' }),
+  mapLiveMessage('0003', { text: '테스트로 기다려 주세요', seq: 3, speaker: 'nugo', source: 'tts_fixed' }),
+  mapLiveMessage('0004', { text: '가짜 방문자가 기다립니다', seq: 4, speaker: 'visitor', source: 'stt' }),
+  mapLiveMessage('0005', { text: '테스트 응답입니다', seq: 5, speaker: 'user', source: 'user_preset', commandId: 'fake-command-0001' }),
 ].filter((item) => item !== null);
 assert(piMessages.map((item) => `${item.seq}:${item.role}`).join(',') === '1:nugo,2:visitor,3:nugo,4:visitor,5:user', 'speaker order');
 assert(piMessages.filter((item) => item.role === 'visitor').length === 2, 'visitor bubbles');
 assert(piMessages.filter((item) => item.role === 'user').length === 1, 'user bubble');
 assert(mapLiveMessage('role-only', { seq: 1, role: 'visitor', text: '안녕' }) === null, 'role is not speaker');
 
-const resumed = deriveLiveSession('s_20261202_233237_y5b5', 'user_handling', piMessages, [
-  mapLiveCommand('5d61a3b3-2412-4585-80c1-022840ce9a20', { type: 'takeover', status: 'done', error: null, errorCode: null })!,
+const resumed = deriveLiveSession('s_fake_session_0001', 'user_handling', piMessages, [
+  mapLiveCommand('fake-takeover-0001', { type: 'takeover', status: 'done', error: null, errorCode: null })!,
 ]);
 assert(resumed?.inputEnabled === true, 'refresh keeps input');
-assert(resumed?.messages.some((item) => item.role === 'visitor' && item.text === '도시가스 안전점검 나왔습니다') === true, 'visitor remains');
-assert(resumed?.messages.some((item) => item.role === 'user' && item.text === '잠시만요') === true, 'user remains');
-const endedSample = deriveLiveSession('s_20261202_233237_y5b5', 'ended', piMessages, [
-  mapLiveCommand('27fbb595-6540-439a-908f-44748c582a26', { type: 'end', status: 'done' })!,
+assert(resumed?.messages.some((item) => item.role === 'visitor' && item.text === '가짜 방문 목적입니다') === true, 'visitor remains');
+assert(resumed?.messages.some((item) => item.role === 'user' && item.text === '테스트 응답입니다') === true, 'user remains');
+const endedSample = deriveLiveSession('s_fake_session_0001', 'ended', piMessages, [
+  mapLiveCommand('fake-end-0001', { type: 'end', status: 'done' })!,
 ]);
 assert(endedSample?.phase === 'ended', 'ended sample keeps session for end copy');
 assert(endedSample?.inputEnabled === false, 'ended input off');
@@ -253,38 +253,38 @@ assert(
   'custom say payload',
 );
 
-const visit = mapVisitDocument('godOufaHciv387Fgy2uT', {
+const visit = mapVisitDocument('fake-visit-001', {
   userResponded: true,
   transcript: [
-    { text: '누구세요?', speaker: 'nugo' },
-    { text: '도시가스 안전점검 나왔습니다', speaker: 'visitor' },
-    { text: '아, 잠시만 기다려 주세요.', speaker: 'nugo' },
-    { text: '네 기다릴게요', speaker: 'visitor' },
-    { text: '잠시만요', speaker: 'user' },
+    { text: '테스트 안내입니다', speaker: 'nugo' },
+    { text: '가짜 방문 목적입니다', speaker: 'visitor' },
+    { text: '테스트로 기다려 주세요', speaker: 'nugo' },
+    { text: '가짜 방문자가 기다립니다', speaker: 'visitor' },
+    { text: '테스트 응답입니다', speaker: 'user' },
   ],
   handledBy: 'user',
   recipientMatched: false,
-  durationSec: 52.4,
+  durationSec: 12,
   requiresAction: true,
-  createdAt: '2026-12-02T14:33:29.951000+00:00',
-  summary: '도시가스 안전점검 나왔습니다 / 사용자 직접 응대',
+  createdAt: '2026-01-15T03:00:00.000Z',
+  summary: '가짜 방문 목적입니다 / 테스트 응대',
   type: 'inspection',
   voiceGender: 'male',
   category: 'reservation_service',
   retryCount: 0,
   interventionRequested: true,
-  sessionId: 's_20261202_233237_y5b5',
-  purposeText: '도시가스 안전점검 나왔습니다',
+  sessionId: 's_fake_session_0001',
+  purposeText: '가짜 방문 목적입니다',
   homeStatus: 'home',
 });
 assert(visit?.type === 'inspection', 'sample inspection');
 assert(visitTitles[visit!.type] === '점검', 'sample label');
-assert(visit?.visitorTranscript === '도시가스 안전점검 나왔습니다', 'sample visitor');
-assert(visit?.aiResponse === '누구세요?\n아, 잠시만 기다려 주세요.', 'sample nugo speech');
+assert(visit?.visitorTranscript === '가짜 방문 목적입니다', 'sample visitor');
+assert(visit?.aiResponse === '테스트 안내입니다\n테스트로 기다려 주세요', 'sample nugo speech');
 assert(visit?.userWasHome === true, 'sample home');
 assert(visit?.media.uri === null, 'sample has no photo');
-assert(visit?.media.durationSeconds === 52.4, 'sample duration');
-assert(visit?.summary === '도시가스 안전점검 나왔습니다 / 사용자 직접 응대', 'sample summary');
+assert(visit?.media.durationSeconds === 12, 'sample duration');
+assert(visit?.summary === '가짜 방문 목적입니다 / 테스트 응대', 'sample summary');
 
 const messages = [
   mapLiveMessage('b', { seq: 2, speaker: 'nugo', text: '안내' }),
